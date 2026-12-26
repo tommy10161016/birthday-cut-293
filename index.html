@@ -16,12 +16,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=8">
+  <link rel="stylesheet" href="./styles.css?v=9">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
-  <script src="./meal-planner.js?v=8" defer></script>
-  <script src="./ai-calorie.js?v=8" defer></script>
-  <script src="./extras.js?v=8" defer></script>
-  <script src="./app.js?v=8" defer></script>
+  <script src="./meal-planner.js?v=9" defer></script>
+  <script src="./ai-calorie.js?v=9" defer></script>
+  <script src="./extras.js?v=9" defer></script>
+  <script src="./food-history.js?v=9" defer></script>
+  <script src="./app.js?v=9" defer></script>
 </head>
 <body>
   <!-- Celebratory Pastel Confetti Canvas -->
@@ -73,6 +74,18 @@
   </header>
 
   <main class="container">
+    <!-- Top Segmented View Switcher -->
+    <nav class="view-switcher" role="tablist" aria-label="主畫面切換">
+      <button type="button" id="tab-view-dashboard" class="view-tab active" role="tab" aria-selected="true">
+        <span>🏠 減重儀表板</span>
+      </button>
+      <button type="button" id="tab-view-food" class="view-tab" role="tab" aria-selected="false">
+        <span>🍱 過去飲食總覽</span>
+        <span class="view-tab-badge" id="nav-food-days-badge" hidden>0</span>
+      </button>
+    </nav>
+
+    <div id="dashboard-view" class="page-view">
     <!-- Quick Section Navigation -->
     <nav class="quick-nav" aria-label="頁面快速導覽">
       <a href="#meal-planner-section" class="quick-nav-pill quick-nav-accent">🍽️ 今日飲食決策</a>
@@ -213,7 +226,10 @@
           <h2 id="meal-planner-title">今日飲食決策助手</h2>
           <span class="badge badge-teal" id="meal-planner-badge">詢問條件中</span>
         </div>
-        <button type="button" id="btn-meal-reset" class="btn-subtle" hidden>修改條件 / 重新詢問</button>
+        <div class="planner-header-actions">
+          <button type="button" id="btn-open-food-history" class="btn-outline">🍱 過去吃了什麼 →</button>
+          <button type="button" id="btn-meal-reset" class="btn-subtle" hidden>修改條件 / 重新詢問</button>
+        </div>
       </div>
 
       <!-- Interactive Step-by-Step Wizard -->
@@ -718,6 +734,89 @@
 
       <p class="table-hint" id="history-hint" hidden>點擊任一列即可快速跳回上方編輯該日紀錄。</p>
     </section>
+    </div><!-- /#dashboard-view -->
+
+    <!-- Dedicated Food History Overview View -->
+    <div id="food-history-view" class="page-view" hidden>
+      <section class="section card food-hero-card" aria-labelledby="food-history-title">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 id="food-history-title">🍱 過去飲食歷史總覽</h2>
+            <span class="badge badge-teal" id="food-matched-count">共 0 天</span>
+          </div>
+          <div class="history-actions">
+            <button type="button" id="btn-export-food-csv" class="btn-outline">匯出飲食 CSV</button>
+            <button type="button" id="btn-food-back-dashboard" class="btn-subtle">← 返回儀表板</button>
+          </div>
+        </div>
+
+        <div class="food-kpi-grid">
+          <div class="recap-box">
+            <span class="recap-label">📅 已記錄飲食天數</span>
+            <strong class="recap-val"><span id="food-kpi-days">0</span> <small class="kpi-unit">天</small></strong>
+          </div>
+          <div class="recap-box">
+            <span class="recap-label">🔥 平均每日熱量</span>
+            <strong class="recap-val"><span id="food-kpi-avg-kcal">--</span> <small class="kpi-unit">kcal</small></strong>
+          </div>
+          <div class="recap-box">
+            <span class="recap-label">🥚 平均每日蛋白質</span>
+            <strong class="recap-val"><span id="food-kpi-avg-protein">--</span> <small class="kpi-unit">g</small></strong>
+          </div>
+          <div class="recap-box">
+            <span class="recap-label">📍 用餐地點分佈</span>
+            <strong class="recap-val recap-val-sm" id="food-kpi-mode-dist">--</strong>
+            <span class="recap-sub" id="food-kpi-mode-sub">尚無地點統計</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Top 5 Most Eaten Card -->
+      <section class="section card" id="top-foods-card" hidden>
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2>👑 最常吃 Top 5</h2>
+            <span class="badge badge-neutral">點項目可快速篩選</span>
+          </div>
+        </div>
+        <div class="top-foods-list" id="top-foods-list"></div>
+      </section>
+
+      <!-- Search & Filter Bar -->
+      <section class="section card food-filter-card" aria-label="飲食歷史搜尋與篩選">
+        <div class="food-search-wrap">
+          <input type="text" id="food-search-input" class="note-input" placeholder="🔍 搜尋菜名、備註或日期（例如：雞胸、超商、地瓜、2026-12）" autocomplete="off">
+          <button type="button" id="btn-food-clear-search" class="btn-clear food-search-clear" aria-label="清除搜尋" hidden>✕</button>
+        </div>
+
+        <div class="food-filter-groups">
+          <div class="filter-pill-row" role="group" aria-label="時間範圍篩選">
+            <button type="button" class="filter-pill is-active" data-food-range="all">全部日期</button>
+            <button type="button" class="filter-pill" data-food-range="7d">近 7 天</button>
+            <button type="button" class="filter-pill" data-food-range="30d">近 30 天</button>
+          </div>
+          <div class="filter-pill-row" role="group" aria-label="地點與情境篩選">
+            <button type="button" class="filter-pill is-active" data-food-mode="all">全部地點</button>
+            <button type="button" class="filter-pill" data-food-mode="home">🏠 回家吃</button>
+            <button type="button" class="filter-pill" data-food-mode="cvs">🏪 便利商店</button>
+            <button type="button" class="filter-pill" data-food-mode="out">🍱 一般外食</button>
+            <button type="button" class="filter-pill" id="filter-food-train" aria-pressed="false">🏋️ 重訓日</button>
+            <button type="button" class="filter-pill" id="filter-food-overtime" aria-pressed="false">💼 加班日</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Daily Food Timeline -->
+      <section class="section" aria-label="每日飲食時間軸">
+        <div class="food-timeline-list" id="food-timeline-list"></div>
+
+        <div class="card empty-state food-empty-state" id="food-history-empty">
+          <p class="empty-title">找不到符合條件的飲食紀錄 🍽️</p>
+          <p class="empty-sub">到儀表板的「今日飲食決策助手」排餐單，或用「AI 拍照估熱量」加入餐點後，這裡就會自動整理你每天吃了什麼！</p>
+          <button type="button" id="btn-food-go-planner" class="btn-primary-action food-empty-cta">去安排今天的餐單 🍽️</button>
+        </div>
+      </section>
+    </div><!-- /#food-history-view -->
   </main>
 
   <!-- iPhone Shortcuts Sync Help Modal -->
