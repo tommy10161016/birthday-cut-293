@@ -16,13 +16,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=10">
+  <link rel="stylesheet" href="./styles.css?v=12">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
-  <script src="./meal-planner.js?v=10" defer></script>
-  <script src="./ai-calorie.js?v=10" defer></script>
-  <script src="./extras.js?v=10" defer></script>
-  <script src="./food-history.js?v=10" defer></script>
-  <script src="./app.js?v=10" defer></script>
+  <script src="./meal-planner.js?v=12" defer></script>
+  <script src="./ai-calorie.js?v=12" defer></script>
+  <script src="./extras.js?v=12" defer></script>
+  <script src="./food-history.js?v=12" defer></script>
+  <script src="./app.js?v=12" defer></script>
 </head>
 <body>
   <!-- Celebratory Pastel Confetti Canvas -->
@@ -146,6 +146,7 @@
             <span class="kpi-value" id="kpi-streak-val">0</span>
             <span class="kpi-unit">天 Streak</span>
           </div>
+          <div class="kpi-sub kpi-steps-sub" id="kpi-today-steps">👟 今日步數 --</div>
           <div class="kpi-strength-row">
             <span class="kpi-sub" id="kpi-strength-text">本週重訓 0 / 4</span>
             <div class="strength-dots" id="kpi-strength-dots" aria-label="本週重訓次數進度">
@@ -602,8 +603,15 @@
         </div>
       </div>
 
-      <!-- Compact Daily Nutrition Log -->
-      <div class="checkin-macros-row">
+      <!-- Compact Daily Steps & Nutrition Log -->
+      <div class="checkin-metrics-row">
+        <div class="checkin-steps-field">
+          <label for="input-steps" class="field-label">👟 今日步數（達 1 萬自動打勾）</label>
+          <div class="mini-input-wrap">
+            <input type="number" id="input-steps" class="custom-input" inputmode="numeric" min="0" max="150000" placeholder="例如 10500">
+            <span class="mini-suffix">步</span>
+          </div>
+        </div>
         <div>
           <label for="input-kcal" class="field-label">🔥 今日攝取熱量（選填）</label>
           <div class="mini-input-wrap">
