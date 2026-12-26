@@ -1440,6 +1440,30 @@
     if (window.BirthdayCutExtras && typeof window.BirthdayCutExtras.refresh === 'function') {
       window.BirthdayCutExtras.refresh();
     }
+    if (window.BirthdayCutFoodHistory && typeof window.BirthdayCutFoodHistory.refresh === 'function') {
+      window.BirthdayCutFoodHistory.refresh();
+    }
+  }
+
+  function jumpToCheckinDate(dateStr) {
+    if (!isValidDateStr(dateStr)) return;
+    selectedDate = dateStr;
+    renderCheckin();
+    renderHistory();
+    setTimeout(() => {
+      dom.checkinSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      dom.checkinSection.classList.remove('pulse-highlight');
+      void dom.checkinSection.offsetWidth;
+      dom.checkinSection.classList.add('pulse-highlight');
+    }, 80);
+  }
+
+  function refreshChartLayout() {
+    if (chartInstance && typeof chartInstance.resize === 'function') {
+      chartInstance.resize();
+    } else {
+      renderChart();
+    }
   }
 
   /* ============================================================
@@ -1522,6 +1546,8 @@
       getTargetWeight,
       applyMealNoteToToday,
       syncStrengthTrainingToday,
+      jumpToCheckinDate,
+      refreshChartLayout,
       showToast,
     };
 
@@ -1539,6 +1565,10 @@
 
     if (window.BirthdayCutExtras && typeof window.BirthdayCutExtras.init === 'function') {
       window.BirthdayCutExtras.init();
+    }
+
+    if (window.BirthdayCutFoodHistory && typeof window.BirthdayCutFoodHistory.init === 'function') {
+      window.BirthdayCutFoodHistory.init();
     }
 
     if (syncSummary) {
