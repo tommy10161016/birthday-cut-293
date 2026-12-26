@@ -1038,17 +1038,19 @@
     ].join('·');
 
     let summary;
+    let nutrition = null;
     if (picked.length > 0) {
       const totalKcal = picked.reduce((s, i) => s + (Number(i.kcal) || 0), 0);
       const totalProtein = picked.reduce((s, i) => s + (Number(i.protein) || 0), 0);
       const names = picked.map((i) => i.name.replace(/（.*?）/g, '')).join(' / ');
       summary = `【${ctx}】${names} (${totalKcal}kcal, P${totalProtein}g)`.slice(0, 200);
+      nutrition = { kcal: totalKcal, protein: totalProtein };
     } else {
       summary = `【${ctx}】目標 ${strategy.calorieTarget.min}–${strategy.calorieTarget.max}kcal / P${strategy.proteinTarget.min}–${strategy.proteinTarget.max}g`;
     }
 
     if (window.BirthdayCutApp && typeof window.BirthdayCutApp.applyMealNoteToToday === 'function') {
-      window.BirthdayCutApp.applyMealNoteToToday(summary);
+      window.BirthdayCutApp.applyMealNoteToToday(summary, nutrition);
     }
   }
 
@@ -1172,5 +1174,23 @@
     notify('已加入今日餐單', `${customItem.name}（${customItem.kcal} kcal / P${customItem.protein}g）`);
   }
 
-  window.BirthdayCutMealPlanner = { init, getTodayContext, addExternalMeal };
+  function getAllPlans() {
+    return { ...allPlans };
+  }
+
+  function replaceAllPlans(nextPlans) {
+    if (!nextPlans || typeof nextPlans !== 'object' || Array.isArray(nextPlans)) return;
+    allPlans = { ...nextPlans };
+    savePlans();
+    const existing = getActivePlan();
+    if (existing && existing.answers && existing.answers.canTrain && existing.answers.overtime && existing.answers.location) {
+      draftAnswers = { ...existing.answers };
+      isEditingWizard = false;
+      renderResult();
+    } else {
+      renderWizard();
+    }
+  }
+
+  window.BirthdayCutMealPlanner = { init, getTodayContext, addExternalMeal, getAllPlans, replaceAllPlans };
 })();
