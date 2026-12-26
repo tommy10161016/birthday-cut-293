@@ -12,6 +12,8 @@
   const TARGET_WEIGHT = 68.0;
   const TOTAL_LOSS = 40.0;
   const STORAGE_KEY = 'birthday_cut_293_data';
+  const SHORTCUT_NAME_KEY = 'birthday_cut_293_shortcut_name';
+  const DEFAULT_SHORTCUT_NAME = '同步減重紀錄';
   const WEEKLY_STRENGTH_GOAL = 4;
 
   const PHASES = [
@@ -90,6 +92,7 @@
     // Check-in
     dom.checkinSection = document.getElementById('checkin-section');
     dom.saveStatus = document.getElementById('save-status');
+    dom.btnRunShortcut = document.getElementById('btn-run-iphone-shortcut');
     dom.btnToday = document.getElementById('btn-today');
     dom.btnPrevDay = document.getElementById('btn-prev-day');
     dom.btnNextDay = document.getElementById('btn-next-day');
@@ -133,6 +136,8 @@
     dom.btnCloseModal = document.getElementById('btn-close-modal');
     dom.shortcutUrlTemplate = document.getElementById('shortcut-url-template');
     dom.btnCopyUrl = document.getElementById('btn-copy-url');
+    dom.shortcutNameInput = document.getElementById('shortcut-name-input');
+    dom.btnSaveShortcutName = document.getElementById('btn-save-shortcut-name');
   }
 
   /* ============================================================
@@ -1233,12 +1238,24 @@
   /* ============================================================
    * Modal Helpers
    * ============================================================ */
+  function getShortcutName() {
+    try {
+      const saved = localStorage.getItem(SHORTCUT_NAME_KEY);
+      return saved && saved.trim() ? saved.trim() : DEFAULT_SHORTCUT_NAME;
+    } catch (_) {
+      return DEFAULT_SHORTCUT_NAME;
+    }
+  }
+
   function openShortcutsModal() {
     const base =
       window.location.protocol.startsWith('http')
         ? `${window.location.origin}${window.location.pathname}`
         : 'https://你的網址/';
-    dom.shortcutUrlTemplate.textContent = `${base}?date=2026-12-27&weight=107.8&steps=10500`;
+    dom.shortcutUrlTemplate.textContent = `${base}?weight=[體重]&steps=[步數]`;
+    if (dom.shortcutNameInput) {
+      dom.shortcutNameInput.value = getShortcutName();
+    }
     dom.shortcutsModal.hidden = false;
   }
 
@@ -1471,6 +1488,35 @@
       const file = e.target.files && e.target.files[0];
       handleImportJson(file);
     });
+
+    // 1-tap iPhone Shortcut Health Sync trigger
+    if (dom.btnRunShortcut) {
+      dom.btnRunShortcut.addEventListener('click', () => {
+        const name = getShortcutName();
+        const isIOS =
+          /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        if (!isIOS) {
+          showToast('請在 iPhone 上點擊', `此按鈕會呼叫 iPhone 捷徑「${name}」讀取 Apple 健康最新體重與步數。`);
+          openShortcutsModal();
+          return;
+        }
+        window.location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(name)}`;
+      });
+    }
+
+    if (dom.btnSaveShortcutName) {
+      dom.btnSaveShortcutName.addEventListener('click', () => {
+        const val = (dom.shortcutNameInput?.value || '').trim() || DEFAULT_SHORTCUT_NAME;
+        try {
+          localStorage.setItem(SHORTCUT_NAME_KEY, val);
+        } catch (_) {
+          // Ignore
+        }
+        if (dom.shortcutNameInput) dom.shortcutNameInput.value = val;
+        showToast('已儲存捷徑名稱', `之後點「📲 同步健康」會呼叫「${val}」。`);
+      });
+    }
 
     // Modal controls
     dom.btnShortcutsHelp.addEventListener('click', openShortcutsModal);
