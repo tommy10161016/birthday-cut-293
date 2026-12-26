@@ -108,8 +108,12 @@
   let quoteIdx = 0;
   let hasInitializedBadges = false;
   let confettiAnimId = null;
-  let gistCfg = { token: '', gistId: '', autoSync: false, lastSyncAt: '' };
+  let gistCfg = { token: '', gistId: '', autoSync: true, lastSyncAt: '' };
   let isSyncing = false;
+  let suppressAutoSync = false;
+  let pendingAutoSync = false;
+  let autoSyncTimer = null;
+  let lastSyncTimestampMs = 0;
 
   const el = {};
 
@@ -517,16 +521,16 @@
   function loadGistCfg() {
     try {
       const raw = localStorage.getItem(GIST_CFG_KEY);
-      if (!raw) return { token: '', gistId: '', autoSync: false, lastSyncAt: '' };
+      if (!raw) return { token: '', gistId: '', autoSync: true, lastSyncAt: '' };
       const p = JSON.parse(raw);
       return {
         token: typeof p?.token === 'string' ? p.token.trim() : '',
         gistId: typeof p?.gistId === 'string' ? p.gistId.trim() : '',
-        autoSync: Boolean(p?.autoSync),
+        autoSync: typeof p?.autoSync === 'boolean' ? p.autoSync : true,
         lastSyncAt: typeof p?.lastSyncAt === 'string' ? p.lastSyncAt : '',
       };
     } catch (_) {
-      return { token: '', gistId: '', autoSync: false, lastSyncAt: '' };
+      return { token: '', gistId: '', autoSync: true, lastSyncAt: '' };
     }
   }
 
@@ -544,16 +548,43 @@
     const ready = Boolean(gistCfg.token && gistCfg.gistId);
     el.btnCloudSync.classList.toggle('is-ready', ready);
     el.btnCloudSync.classList.toggle('is-unset', !ready);
+    el.btnCloudSync.classList.toggle('is-syncing', isSyncing);
     if (el.cloudSyncLabel) {
-      el.cloudSyncLabel.textContent = ready ? '☁️ 已連結' : '☁️ 雲端同步';
+      if (isSyncing) {
+        el.cloudSyncLabel.textContent = '同步中...';
+      } else if (ready) {
+        el.cloudSyncLabel.textContent = gistCfg.autoSync
+          ? (gistCfg.lastSyncAt ? `自動 ${gistCfg.lastSyncAt.split(' ')[1] || '同步'}` : '自動同步')
+          : '已連結';
+      } else {
+        el.cloudSyncLabel.textContent = '雲端同步';
+      }
     }
     if (el.syncLastStatus) {
-      el.syncLastStatus.textContent = gistCfg.lastSyncAt
-        ? `上次同步：${gistCfg.lastSyncAt}`
-        : ready
-          ? '已連結 Gist，點擊立即同步'
-          : '尚未連結 GitHub Gist';
+      if (isSyncing) {
+        el.syncLastStatus.textContent = '☁️ 正在與私人 GitHub Gist 雙向同步...';
+      } else if (gistCfg.lastSyncAt) {
+        el.syncLastStatus.textContent = `上次自動同步：${gistCfg.lastSyncAt}`;
+      } else if (ready) {
+        el.syncLastStatus.textContent = gistCfg.autoSync ? '已啟用預設全自動同步' : '已連結 Gist';
+      } else {
+        el.syncLastStatus.textContent = '尚未設定（設定一次後預設全自動同步）';
+      }
     }
+  }
+
+  function scheduleAutoSync() {
+    if (suppressAutoSync) return;
+    if (!gistCfg.autoSync || !gistCfg.token || !gistCfg.gistId) return;
+    if (isSyncing) {
+      pendingAutoSync = true;
+      return;
+    }
+    if (autoSyncTimer) clearTimeout(autoSyncTimer);
+    autoSyncTimer = setTimeout(() => {
+      autoSyncTimer = null;
+      runCloudSync(true);
+    }, 2500);
   }
 
   function showSyncError(msg) {
@@ -649,6 +680,7 @@
     }
 
     isSyncing = true;
+    renderSyncBadge();
     if (el.btnRunSyncNow) {
       el.btnRunSyncNow.disabled = true;
       el.btnRunSyncNow.textContent = '同步中...';
@@ -738,19 +770,25 @@
         }
       }
 
-      // Apply merged data locally
-      app().replaceAllRecords(mergedRecords);
-      if (window.BirthdayCutMealPlanner && typeof window.BirthdayCutMealPlanner.replaceAllPlans === 'function') {
-        window.BirthdayCutMealPlanner.replaceAllPlans(mergedPlans);
+      // Apply merged data locally without re-triggering auto-sync loop
+      suppressAutoSync = true;
+      try {
+        app().replaceAllRecords(mergedRecords);
+        if (window.BirthdayCutMealPlanner && typeof window.BirthdayCutMealPlanner.replaceAllPlans === 'function') {
+          window.BirthdayCutMealPlanner.replaceAllPlans(mergedPlans);
+        }
+      } finally {
+        suppressAutoSync = false;
       }
 
       const now = new Date();
+      lastSyncTimestampMs = Date.now();
       const stamp = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
       gistCfg = { token, gistId, autoSync, lastSyncAt: stamp };
       saveGistCfg();
 
       if (!silent) {
-        notify('☁️ 雲端同步完成', `已合併共 ${Object.keys(mergedRecords).length} 筆紀錄（${stamp}）`);
+        notify('☁️ 自動雲端同步已啟用', `已合併共 ${Object.keys(mergedRecords).length} 筆紀錄（之後修改會自動儲存）`);
       }
     } catch (err) {
       const msg = err?.message || '雲端同步失敗，請稍後再試。';
@@ -758,9 +796,14 @@
       if (!silent) notify('雲端同步失敗', msg, 'error');
     } finally {
       isSyncing = false;
+      renderSyncBadge();
       if (el.btnRunSyncNow) {
         el.btnRunSyncNow.disabled = false;
-        el.btnRunSyncNow.textContent = '☁️ 立即雙向同步';
+        el.btnRunSyncNow.textContent = '☁️ 儲存並啟用自動同步';
+      }
+      if (pendingAutoSync) {
+        pendingAutoSync = false;
+        scheduleAutoSync();
       }
     }
   }
@@ -829,7 +872,11 @@
         gistCfg.gistId = el.syncGistIdInput.value.trim();
         gistCfg.autoSync = el.syncAutoCheck.checked;
         saveGistCfg();
-        notify('已儲存雲端同步設定', '可點擊「立即雙向同步」測試連線。');
+        if (gistCfg.token && gistCfg.autoSync) {
+          runCloudSync(false);
+        } else {
+          notify('已儲存雲端同步設定');
+        }
       });
     }
 
@@ -839,7 +886,7 @@
 
     if (el.btnClearSyncCfg) {
       el.btnClearSyncCfg.addEventListener('click', () => {
-        gistCfg = { token: '', gistId: '', autoSync: false, lastSyncAt: '' };
+        gistCfg = { token: '', gistId: '', autoSync: true, lastSyncAt: '' };
         try {
           localStorage.removeItem(GIST_CFG_KEY);
         } catch (_) {
@@ -847,12 +894,24 @@
         }
         el.syncTokenInput.value = '';
         el.syncGistIdInput.value = '';
-        el.syncAutoCheck.checked = false;
+        el.syncAutoCheck.checked = true;
         showSyncError('');
         renderSyncBadge();
         notify('已清除雲端設定', '本機減重紀錄仍完整保留。');
       });
     }
+
+    document.addEventListener('visibilitychange', () => {
+      if (
+        document.visibilityState === 'visible' &&
+        gistCfg.autoSync &&
+        gistCfg.token &&
+        gistCfg.gistId &&
+        Date.now() - lastSyncTimestampMs > 30000
+      ) {
+        runCloudSync(true);
+      }
+    });
   }
 
   function init() {
@@ -867,5 +926,5 @@
     }
   }
 
-  window.BirthdayCutExtras = { init, refresh, celebrate };
+  window.BirthdayCutExtras = { init, refresh, celebrate, scheduleAutoSync };
 })();
