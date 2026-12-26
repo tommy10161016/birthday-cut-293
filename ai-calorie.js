@@ -586,7 +586,7 @@
     const summary = `【AI・${slotLabel}】${name} (${kcal}kcal, P${protein}g)`;
 
     if (window.BirthdayCutApp && typeof window.BirthdayCutApp.applyMealNoteToToday === 'function') {
-      window.BirthdayCutApp.applyMealNoteToToday(summary);
+      window.BirthdayCutApp.applyMealNoteToToday(summary, { kcal, protein });
     }
   }
 
