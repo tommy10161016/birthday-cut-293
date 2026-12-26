@@ -2502,3 +2502,407 @@ body {
     grid-template-columns: 100px 1.8fr 1fr 1fr;
   }
 }
+
+/* ============================================================
+ * Confetti Canvas
+ * ============================================================ */
+.confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 120;
+}
+
+/* ============================================================
+ * Header Cloud Sync Button & Mobile Tight Fit
+ * ============================================================ */
+.btn-header-cloud {
+  padding: 6px 10px;
+  font-size: 0.74rem;
+}
+
+.btn-header-cloud.is-unset {
+  border-color: rgba(14, 165, 233, 0.38);
+  background: #f0f9ff;
+  color: #0369a1;
+}
+
+.btn-header-cloud.is-ready {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: #ecfdf5;
+  color: #047857;
+}
+
+@media (max-width: 540px) {
+  .cloud-sync-label {
+    display: none;
+  }
+  .btn-header-cloud {
+    padding: 5px 8px;
+  }
+}
+
+/* ============================================================
+ * Cute Mochi Shiba Mascot Banner
+ * ============================================================ */
+.mascot-banner {
+  width: 100%;
+  text-align: left;
+  border: 1.5px solid rgba(255, 154, 118, 0.4);
+  background: linear-gradient(125deg, #fff6ea 0%, #fff0f4 55%, #f0fdf9 100%);
+  border-radius: var(--radius-lg);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  color: var(--text);
+  font-family: inherit;
+  box-shadow: var(--shadow-soft);
+  transition: transform 0.14s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.mascot-banner:hover {
+  border-color: var(--pink);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(255, 107, 139, 0.14);
+}
+
+.mascot-banner.is-bouncing .mascot-avatar {
+  animation: mascotBounce 0.48s ease;
+}
+
+@keyframes mascotBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-7px) scale(1.06); }
+  65% { transform: translateY(1px) scale(0.97); }
+}
+
+.mascot-avatar {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.mascot-bubble {
+  min-width: 0;
+  flex: 1;
+}
+
+.mascot-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.mascot-msg {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+/* ============================================================
+ * Water Cup Tracker & Compact Macro Inputs
+ * ============================================================ */
+.water-widget {
+  background: linear-gradient(145deg, #f0f9ff 0%, #f5fdff 100%);
+  border: 1.5px solid rgba(14, 165, 233, 0.24);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.water-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.water-label {
+  margin-bottom: 0;
+  color: #0369a1;
+}
+
+.water-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.water-total {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #0284c7;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-water-mini {
+  border: 1px solid rgba(14, 165, 233, 0.4);
+  background: #e0f2fe;
+  color: #0369a1;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.btn-water-mini.is-ghost {
+  background: #ffffff;
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
+.water-cups {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.water-cup {
+  border: 1.5px solid rgba(14, 165, 233, 0.22);
+  background: #ffffff;
+  border-radius: 13px;
+  padding: 8px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  font-family: inherit;
+  opacity: 0.6;
+  filter: grayscale(0.7);
+  transition: transform 0.12s ease, opacity 0.2s ease, filter 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.water-cup:hover {
+  transform: translateY(-2px);
+  opacity: 0.88;
+}
+
+.water-cup.is-filled {
+  opacity: 1;
+  filter: none;
+  background: linear-gradient(155deg, #bae6fd, #e0f2fe);
+  border-color: #0ea5e9;
+  box-shadow: 0 4px 10px rgba(14, 165, 233, 0.2);
+}
+
+.cup-icon {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.cup-label {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #0369a1;
+  font-variant-numeric: tabular-nums;
+}
+
+.checkin-macros-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mini-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.mini-input-wrap .custom-input {
+  padding-right: 44px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-suffix {
+  position: absolute;
+  right: 12px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+.row-meta-sub {
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: #0284c7;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ============================================================
+ * Weekly Recap, Forecast & Milestone Badges
+ * ============================================================ */
+.recap-card {
+  border-top: 4px solid #ffd166;
+  scroll-margin-top: 76px;
+}
+
+.recap-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.recap-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.recap-box-wide {
+  grid-column: 1 / -1;
+}
+
+.recap-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.recap-val {
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.recap-sub {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-banner {
+  background: linear-gradient(125deg, #fffbeb 0%, #fff0f4 100%);
+  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.48;
+}
+
+.badges-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.badges-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.badge-tile {
+  border: 1.5px solid var(--border);
+  background: #f8f4f6;
+  border-radius: 16px;
+  padding: 11px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+  font-family: inherit;
+  cursor: default;
+  opacity: 0.56;
+  filter: grayscale(0.85);
+  transition: transform 0.14s ease, box-shadow 0.2s ease, opacity 0.2s ease, filter 0.2s ease;
+}
+
+.badge-tile.is-unlocked {
+  opacity: 1;
+  filter: none;
+  cursor: pointer;
+  background: linear-gradient(145deg, #fff7ea 0%, #fff0f4 100%);
+  border-color: rgba(255, 107, 139, 0.42);
+  box-shadow: 0 5px 14px rgba(255, 107, 139, 0.12);
+}
+
+.badge-tile.is-unlocked:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 8px 18px rgba(255, 107, 139, 0.18);
+}
+
+.badge-tile-icon {
+  font-size: 1.55rem;
+  line-height: 1.1;
+}
+
+.badge-tile-name {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.badge-tile-desc {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* ============================================================
+ * Cloud Sync Modal Details
+ * ============================================================ */
+.sync-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sync-auto-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.sync-auto-toggle input {
+  accent-color: var(--pink);
+  width: 15px;
+  height: 15px;
+}
+
+.sync-modal-actions {
+  flex-wrap: wrap;
+}
+
+@media (min-width: 768px) {
+  .recap-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .recap-box-wide {
+    grid-column: auto;
+  }
+  .badges-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
