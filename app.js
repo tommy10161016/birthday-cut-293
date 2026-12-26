@@ -76,6 +76,7 @@
     dom.kpiDeltaUnit = document.getElementById('kpi-delta-unit');
     dom.kpiDeltaSub = document.getElementById('kpi-delta-sub');
     dom.kpiStreakVal = document.getElementById('kpi-streak-val');
+    dom.kpiTodaySteps = document.getElementById('kpi-today-steps');
     dom.kpiStrengthText = document.getElementById('kpi-strength-text');
     dom.kpiStrengthDots = document.getElementById('kpi-strength-dots');
 
@@ -105,6 +106,7 @@
     dom.waterCups = Array.from(document.querySelectorAll('.water-cup'));
     dom.btnWaterPlus = document.getElementById('btn-water-plus');
     dom.btnWaterReset = document.getElementById('btn-water-reset');
+    dom.inputSteps = document.getElementById('input-steps');
     dom.inputKcal = document.getElementById('input-kcal');
     dom.inputProtein = document.getElementById('input-protein');
     dom.inputNote = document.getElementById('input-note');
@@ -273,6 +275,7 @@
       weight: null,
       fasting168: false,
       steps10k: false,
+      steps: null,
       strengthTraining: false,
       waterMl: 0,
       kcal: null,
@@ -294,6 +297,12 @@
     }
     rec.fasting168 = Boolean(raw.fasting168);
     rec.steps10k = Boolean(raw.steps10k);
+    if (raw.steps !== null && raw.steps !== undefined && raw.steps !== '') {
+      const st = Math.round(Number(raw.steps));
+      if (Number.isFinite(st) && st >= 0 && st <= 150000) {
+        rec.steps = st;
+      }
+    }
     rec.strengthTraining = Boolean(raw.strengthTraining);
 
     if (raw.waterMl !== null && raw.waterMl !== undefined && raw.waterMl !== '') {
@@ -325,6 +334,7 @@
       rec.weight === null &&
       !rec.fasting168 &&
       !rec.steps10k &&
+      rec.steps === null &&
       !rec.strengthTraining &&
       (!rec.waterMl || rec.waterMl <= 0) &&
       rec.kcal === null &&
@@ -453,12 +463,14 @@
 
     if (hasStepsParam) {
       const parsedS = extractFirstNumber(params.get('steps'));
-      if (Number.isFinite(parsedS) && parsedS >= 0) {
-        if (parsedS >= 10000) {
+      if (Number.isFinite(parsedS) && parsedS >= 0 && parsedS <= 150000) {
+        const roundedS = Math.round(parsedS);
+        current.steps = roundedS;
+        if (roundedS >= 10000) {
           current.steps10k = true;
-          parts.push(`步數 ${Math.round(parsedS).toLocaleString()}（已勾選萬步）`);
+          parts.push(`步數 ${roundedS.toLocaleString()}（已勾選萬步）`);
         } else {
-          parts.push(`步數 ${Math.round(parsedS).toLocaleString()}（未達 10,000）`);
+          parts.push(`步數 ${roundedS.toLocaleString()}（未達 10,000）`);
         }
         updated = true;
       }
@@ -551,6 +563,20 @@
     const streak = getStreak(records, todayStr);
     dom.kpiStreakVal.textContent = String(streak);
 
+    if (dom.kpiTodaySteps) {
+      const todayRec = records[todayStr];
+      if (todayRec && typeof todayRec.steps === 'number' && Number.isFinite(todayRec.steps)) {
+        dom.kpiTodaySteps.textContent = `👟 今日 ${todayRec.steps.toLocaleString()} 步`;
+        dom.kpiTodaySteps.classList.toggle('is-hit', todayRec.steps >= 10000);
+      } else if (todayRec && todayRec.steps10k) {
+        dom.kpiTodaySteps.textContent = '👟 今日已達 10,000+ 步';
+        dom.kpiTodaySteps.classList.add('is-hit');
+      } else {
+        dom.kpiTodaySteps.textContent = '👟 今日步數 --';
+        dom.kpiTodaySteps.classList.remove('is-hit');
+      }
+    }
+
     const strengthCount = getWeeklyStrengthCount(records, todayStr);
     dom.kpiStrengthText.textContent = `本週重訓 ${strengthCount} / ${WEEKLY_STRENGTH_GOAL}`;
     const dots = dom.kpiStrengthDots.querySelectorAll('.strength-dot');
@@ -635,6 +661,14 @@
 
     setToggleState(dom.toggleFasting, rec.fasting168);
     setToggleState(dom.toggleSteps, rec.steps10k);
+    if (typeof rec.steps === 'number' && Number.isFinite(rec.steps)) {
+      const stepStateEl = dom.toggleSteps.querySelector('[data-state]');
+      if (stepStateEl) {
+        stepStateEl.textContent = rec.steps10k
+          ? `${rec.steps.toLocaleString()} 步 ✓`
+          : `${rec.steps.toLocaleString()} 步`;
+      }
+    }
     setToggleState(dom.toggleStrength, rec.strengthTraining);
 
     // Water cups
@@ -649,7 +683,10 @@
       btn.setAttribute('aria-pressed', filled ? 'true' : 'false');
     });
 
-    // Nutrition inputs
+    // Steps & Nutrition inputs
+    if (dom.inputSteps && document.activeElement !== dom.inputSteps) {
+      dom.inputSteps.value = rec.steps !== null && rec.steps !== undefined ? String(rec.steps) : '';
+    }
     if (dom.inputKcal && document.activeElement !== dom.inputKcal) {
       dom.inputKcal.value = rec.kcal !== null && rec.kcal !== undefined ? String(rec.kcal) : '';
     }
@@ -990,6 +1027,9 @@
       tdDate.appendChild(mainDate);
 
       const metaParts = [];
+      if (typeof rec.steps === 'number' && Number.isFinite(rec.steps)) {
+        metaParts.push(`👟${rec.steps.toLocaleString()}步`);
+      }
       if (rec.kcal !== null && rec.kcal !== undefined) metaParts.push(`${rec.kcal}kcal`);
       if (rec.protein !== null && rec.protein !== undefined) metaParts.push(`P${rec.protein}g`);
       if (rec.waterMl && rec.waterMl > 0) metaParts.push(`💧${(rec.waterMl / 1000).toFixed(1)}L`);
@@ -1099,6 +1139,7 @@
       '7日平均體重(kg)',
       '168斷食',
       '10000步',
+      '步數',
       '重量訓練',
       '飲水量(ml)',
       '攝取熱量(kcal)',
@@ -1123,6 +1164,7 @@
           avg7 !== null ? avg7.toFixed(2) : '',
           rec.fasting168 ? 'Y' : 'N',
           rec.steps10k ? 'Y' : 'N',
+          rec.steps !== null && rec.steps !== undefined ? rec.steps : '',
           rec.strengthTraining ? 'Y' : 'N',
           rec.waterMl || 0,
           rec.kcal !== null && rec.kcal !== undefined ? rec.kcal : '',
@@ -1322,6 +1364,28 @@
           rec.waterMl = 0;
         });
         renderCheckin();
+      });
+    }
+
+    // Steps input (auto-save + auto-check 10,000 steps)
+    if (dom.inputSteps) {
+      dom.inputSteps.addEventListener('input', (e) => {
+        const raw = e.target.value.trim();
+        if (raw === '') {
+          persistSelectedRecord((rec) => {
+            rec.steps = null;
+          });
+          renderCheckin();
+          return;
+        }
+        const val = Math.round(Number(raw));
+        if (Number.isFinite(val) && val >= 0 && val <= 150000) {
+          persistSelectedRecord((rec) => {
+            rec.steps = val;
+            rec.steps10k = val >= 10000;
+          });
+          renderCheckin();
+        }
       });
     }
 
