@@ -404,6 +404,9 @@
     } catch (_) {
       notify('儲存失敗', '瀏覽器儲存空間不足或已停用。', 'error');
     }
+    if (window.BirthdayCutFoodHistory && typeof window.BirthdayCutFoodHistory.refresh === 'function') {
+      window.BirthdayCutFoodHistory.refresh();
+    }
   }
 
   function getActivePlan() {
@@ -1192,5 +1195,43 @@
     }
   }
 
-  window.BirthdayCutMealPlanner = { init, getTodayContext, addExternalMeal, getAllPlans, replaceAllPlans };
+  function resolvePlanMeals(plan) {
+    if (!plan || typeof plan !== 'object') {
+      return { lunch: [], snack: [], dinner: [], all: [], strategy: null };
+    }
+    const strategy =
+      plan.answers && plan.answers.canTrain && plan.answers.overtime && plan.answers.location
+        ? buildStrategy(plan.answers)
+        : null;
+
+    const selectedSet = new Set(Array.isArray(plan.selectedIds) ? plan.selectedIds : []);
+    const customs = Array.isArray(plan.customMeals) ? plan.customMeals : [];
+
+    const bySlot = { lunch: [], snack: [], dinner: [] };
+    ['lunch', 'snack', 'dinner'].forEach((slot) => {
+      const pool = [...(MEAL_CATALOG[slot] || []), ...customs.filter((c) => c.slot === slot)];
+      pool.forEach((item) => {
+        if (selectedSet.has(item.id)) {
+          bySlot[slot].push({ ...item, slot });
+        }
+      });
+    });
+
+    return {
+      lunch: bySlot.lunch,
+      snack: bySlot.snack,
+      dinner: bySlot.dinner,
+      all: [...bySlot.lunch, ...bySlot.snack, ...bySlot.dinner],
+      strategy,
+    };
+  }
+
+  window.BirthdayCutMealPlanner = {
+    init,
+    getTodayContext,
+    addExternalMeal,
+    getAllPlans,
+    replaceAllPlans,
+    resolvePlanMeals,
+  };
 })();
