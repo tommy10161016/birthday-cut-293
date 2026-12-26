@@ -101,6 +101,12 @@
     dom.toggleFasting = document.getElementById('toggle-fasting');
     dom.toggleSteps = document.getElementById('toggle-steps');
     dom.toggleStrength = document.getElementById('toggle-strength');
+    dom.waterTotalLabel = document.getElementById('water-total-label');
+    dom.waterCups = Array.from(document.querySelectorAll('.water-cup'));
+    dom.btnWaterPlus = document.getElementById('btn-water-plus');
+    dom.btnWaterReset = document.getElementById('btn-water-reset');
+    dom.inputKcal = document.getElementById('input-kcal');
+    dom.inputProtein = document.getElementById('input-protein');
     dom.inputNote = document.getElementById('input-note');
 
     // Chart
@@ -268,7 +274,11 @@
       fasting168: false,
       steps10k: false,
       strengthTraining: false,
+      waterMl: 0,
+      kcal: null,
+      protein: null,
       note: '',
+      updatedAt: 0,
     };
   }
 
@@ -285,7 +295,28 @@
     rec.fasting168 = Boolean(raw.fasting168);
     rec.steps10k = Boolean(raw.steps10k);
     rec.strengthTraining = Boolean(raw.strengthTraining);
+
+    if (raw.waterMl !== null && raw.waterMl !== undefined && raw.waterMl !== '') {
+      const ml = Math.round(Number(raw.waterMl));
+      if (Number.isFinite(ml) && ml >= 0 && ml <= 15000) {
+        rec.waterMl = ml;
+      }
+    }
+    if (raw.kcal !== null && raw.kcal !== undefined && raw.kcal !== '') {
+      const k = Math.round(Number(raw.kcal));
+      if (Number.isFinite(k) && k >= 0 && k <= 12000) {
+        rec.kcal = k;
+      }
+    }
+    if (raw.protein !== null && raw.protein !== undefined && raw.protein !== '') {
+      const p = Math.round(Number(raw.protein));
+      if (Number.isFinite(p) && p >= 0 && p <= 800) {
+        rec.protein = p;
+      }
+    }
+
     rec.note = typeof raw.note === 'string' ? raw.note.slice(0, 200) : '';
+    rec.updatedAt = typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0;
     return rec;
   }
 
@@ -295,6 +326,9 @@
       !rec.fasting168 &&
       !rec.steps10k &&
       !rec.strengthTraining &&
+      (!rec.waterMl || rec.waterMl <= 0) &&
+      rec.kcal === null &&
+      rec.protein === null &&
       rec.note.trim() === ''
     );
   }
@@ -375,8 +409,15 @@
   }
 
   /* ============================================================
-   * iPhone Health URL Query Parameter Sync
+   * iPhone Health URL Query Parameter Sync (Fault-Tolerant)
    * ============================================================ */
+  function extractFirstNumber(raw) {
+    if (raw === null || raw === undefined) return NaN;
+    const cleaned = String(raw).replace(/,/g, '').trim();
+    const match = cleaned.match(/\d+(?:\.\d+)?/);
+    return match ? Number(match[0]) : NaN;
+  }
+
   function syncFromUrlParams() {
     let params;
     try {
@@ -387,19 +428,20 @@
 
     const hasWeightParam = params.has('weight');
     const hasStepsParam = params.has('steps');
-    if (!hasWeightParam && !hasStepsParam) return null;
+    const hasWaterParam = params.has('water');
+    if (!hasWeightParam && !hasStepsParam && !hasWaterParam) return null;
 
     const rawDate = params.get('date');
-    const targetDate = rawDate && isValidDateStr(rawDate.trim()) ? rawDate.trim() : todayStr;
+    const dateMatch = rawDate ? rawDate.trim().match(/\d{4}-\d{2}-\d{2}/) : null;
+    const targetDate = dateMatch && isValidDateStr(dateMatch[0]) ? dateMatch[0] : todayStr;
 
     const current = records[targetDate] ? { ...records[targetDate] } : createEmptyRecord();
     const parts = [`日期 ${targetDate}`];
     let updated = false;
 
     if (hasWeightParam) {
-      const rawW = (params.get('weight') || '').trim();
-      const parsedW = Number(rawW);
-      if (rawW !== '' && Number.isFinite(parsedW) && parsedW > 20 && parsedW < 300) {
+      const parsedW = extractFirstNumber(params.get('weight'));
+      if (Number.isFinite(parsedW) && parsedW > 20 && parsedW < 300) {
         current.weight = Math.round(parsedW * 100) / 100;
         parts.push(`體重 ${current.weight.toFixed(1)} kg`);
         updated = true;
@@ -407,9 +449,8 @@
     }
 
     if (hasStepsParam) {
-      const rawS = (params.get('steps') || '').replace(/,/g, '').trim();
-      const parsedS = Number(rawS);
-      if (rawS !== '' && Number.isFinite(parsedS) && parsedS >= 0) {
+      const parsedS = extractFirstNumber(params.get('steps'));
+      if (Number.isFinite(parsedS) && parsedS >= 0) {
         if (parsedS >= 10000) {
           current.steps10k = true;
           parts.push(`步數 ${Math.round(parsedS).toLocaleString()}（已勾選萬步）`);
@@ -420,7 +461,17 @@
       }
     }
 
+    if (hasWaterParam) {
+      const parsedWater = extractFirstNumber(params.get('water'));
+      if (Number.isFinite(parsedWater) && parsedWater >= 0 && parsedWater <= 15000) {
+        current.waterMl = Math.round(parsedWater);
+        parts.push(`飲水 ${current.waterMl.toLocaleString()} ml`);
+        updated = true;
+      }
+    }
+
     if (updated && !isRecordEmpty(current)) {
+      current.updatedAt = Date.now();
       records[targetDate] = current;
       saveData(records);
       selectedDate = targetDate;
@@ -428,7 +479,7 @@
       try {
         window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
       } catch (_) {
-        // Ignore if environment disallows replaceState (e.g., restricted file:// origins)
+        // Ignore if environment disallows replaceState
       }
 
       return parts.join(' · ');
@@ -583,6 +634,26 @@
     setToggleState(dom.toggleSteps, rec.steps10k);
     setToggleState(dom.toggleStrength, rec.strengthTraining);
 
+    // Water cups
+    const waterMl = Number(rec.waterMl) || 0;
+    if (dom.waterTotalLabel) {
+      dom.waterTotalLabel.textContent = `${waterMl.toLocaleString()} / 3,000 ml`;
+    }
+    dom.waterCups.forEach((btn) => {
+      const ml = Number(btn.dataset.ml) || 0;
+      const filled = waterMl >= ml;
+      btn.classList.toggle('is-filled', filled);
+      btn.setAttribute('aria-pressed', filled ? 'true' : 'false');
+    });
+
+    // Nutrition inputs
+    if (dom.inputKcal && document.activeElement !== dom.inputKcal) {
+      dom.inputKcal.value = rec.kcal !== null && rec.kcal !== undefined ? String(rec.kcal) : '';
+    }
+    if (dom.inputProtein && document.activeElement !== dom.inputProtein) {
+      dom.inputProtein.value = rec.protein !== null && rec.protein !== undefined ? String(rec.protein) : '';
+    }
+
     if (document.activeElement !== dom.inputNote) {
       dom.inputNote.value = rec.note;
     }
@@ -591,6 +662,7 @@
   function persistSelectedRecord(mutator) {
     const rec = records[selectedDate] ? { ...records[selectedDate] } : createEmptyRecord();
     mutator(rec);
+    rec.updatedAt = Date.now();
     if (isRecordEmpty(rec)) {
       delete records[selectedDate];
     } else {
@@ -602,6 +674,9 @@
     renderPhases();
     renderChart();
     renderHistory();
+    if (window.BirthdayCutExtras && typeof window.BirthdayCutExtras.refresh === 'function') {
+      window.BirthdayCutExtras.refresh();
+    }
   }
 
   /* ============================================================
@@ -910,6 +985,18 @@
       mainDate.className = 'row-date-main';
       mainDate.textContent = `${d.slice(5).replace('-', '/')} (${getWeekdayZh(d).replace('週', '')})`;
       tdDate.appendChild(mainDate);
+
+      const metaParts = [];
+      if (rec.kcal !== null && rec.kcal !== undefined) metaParts.push(`${rec.kcal}kcal`);
+      if (rec.protein !== null && rec.protein !== undefined) metaParts.push(`P${rec.protein}g`);
+      if (rec.waterMl && rec.waterMl > 0) metaParts.push(`💧${(rec.waterMl / 1000).toFixed(1)}L`);
+      if (metaParts.length > 0) {
+        const subMeta = document.createElement('div');
+        subMeta.className = 'row-meta-sub';
+        subMeta.textContent = metaParts.join(' · ');
+        tdDate.appendChild(subMeta);
+      }
+
       if (rec.note && rec.note.trim()) {
         const subNote = document.createElement('div');
         subNote.className = 'row-note-sub';
@@ -1010,6 +1097,9 @@
       '168斷食',
       '10000步',
       '重量訓練',
+      '飲水量(ml)',
+      '攝取熱量(kcal)',
+      '蛋白質(g)',
       '備註',
     ];
     const rows = [header.map(escapeCsvField).join(',')];
@@ -1031,6 +1121,9 @@
           rec.fasting168 ? 'Y' : 'N',
           rec.steps10k ? 'Y' : 'N',
           rec.strengthTraining ? 'Y' : 'N',
+          rec.waterMl || 0,
+          rec.kcal !== null && rec.kcal !== undefined ? rec.kcal : '',
+          rec.protein !== null && rec.protein !== undefined ? rec.protein : '',
           rec.note || '',
         ]
           .map(escapeCsvField)
@@ -1196,6 +1289,76 @@
       });
     });
 
+    // Water cups (auto-save)
+    dom.waterCups.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ml = Number(btn.dataset.ml) || 0;
+        const currentMl = Number(records[selectedDate]?.waterMl) || 0;
+        const nextMl = currentMl === ml ? Math.max(0, ml - 500) : ml;
+        persistSelectedRecord((rec) => {
+          rec.waterMl = nextMl;
+        });
+        renderCheckin();
+      });
+    });
+
+    if (dom.btnWaterPlus) {
+      dom.btnWaterPlus.addEventListener('click', () => {
+        const currentMl = Number(records[selectedDate]?.waterMl) || 0;
+        const nextMl = Math.min(10000, currentMl + 500);
+        persistSelectedRecord((rec) => {
+          rec.waterMl = nextMl;
+        });
+        renderCheckin();
+      });
+    }
+
+    if (dom.btnWaterReset) {
+      dom.btnWaterReset.addEventListener('click', () => {
+        persistSelectedRecord((rec) => {
+          rec.waterMl = 0;
+        });
+        renderCheckin();
+      });
+    }
+
+    // Compact nutrition inputs (auto-save)
+    if (dom.inputKcal) {
+      dom.inputKcal.addEventListener('input', (e) => {
+        const raw = e.target.value.trim();
+        if (raw === '') {
+          persistSelectedRecord((rec) => {
+            rec.kcal = null;
+          });
+          return;
+        }
+        const val = Math.round(Number(raw));
+        if (Number.isFinite(val) && val >= 0 && val <= 12000) {
+          persistSelectedRecord((rec) => {
+            rec.kcal = val;
+          });
+        }
+      });
+    }
+
+    if (dom.inputProtein) {
+      dom.inputProtein.addEventListener('input', (e) => {
+        const raw = e.target.value.trim();
+        if (raw === '') {
+          persistSelectedRecord((rec) => {
+            rec.protein = null;
+          });
+          return;
+        }
+        const val = Math.round(Number(raw));
+        if (Number.isFinite(val) && val >= 0 && val <= 800) {
+          persistSelectedRecord((rec) => {
+            rec.protein = val;
+          });
+        }
+      });
+    }
+
     // Note input (auto-save)
     dom.inputNote.addEventListener('input', (e) => {
       const val = e.target.value;
@@ -1274,28 +1437,36 @@
     renderCheckin();
     renderChart();
     renderHistory();
+    if (window.BirthdayCutExtras && typeof window.BirthdayCutExtras.refresh === 'function') {
+      window.BirthdayCutExtras.refresh();
+    }
   }
 
   /* ============================================================
-   * Public Integration Bridge (for Meal Planner)
+   * Public Integration Bridge (for Meal Planner, AI & Extras)
    * ============================================================ */
-  function applyMealNoteToToday(noteText) {
+  function applyMealNoteToToday(noteText, nutrition = null) {
     const targetDate = clampDateToPlan(todayStr);
     selectedDate = targetDate;
     const rec = records[targetDate] ? { ...records[targetDate] } : createEmptyRecord();
     rec.note = String(noteText || '').slice(0, 200);
+    if (nutrition && typeof nutrition === 'object') {
+      if (Number.isFinite(Number(nutrition.kcal)) && Number(nutrition.kcal) > 0) {
+        rec.kcal = Math.round(Number(nutrition.kcal));
+      }
+      if (Number.isFinite(Number(nutrition.protein)) && Number(nutrition.protein) > 0) {
+        rec.protein = Math.round(Number(nutrition.protein));
+      }
+    }
+    rec.updatedAt = Date.now();
     if (isRecordEmpty(rec)) {
       delete records[targetDate];
     } else {
       records[targetDate] = rec;
     }
     saveData(records);
-    renderCheckin();
-    renderKPIs();
-    renderPhases();
-    renderChart();
-    renderHistory();
-    flashSavedIndicator('已同步飲食備註');
+    renderAll();
+    flashSavedIndicator('已同步飲食與營養');
     showToast('已寫入今日打卡備註', rec.note);
   }
 
@@ -1304,17 +1475,31 @@
     selectedDate = targetDate;
     const rec = records[targetDate] ? { ...records[targetDate] } : createEmptyRecord();
     rec.strengthTraining = Boolean(flag);
+    rec.updatedAt = Date.now();
     if (isRecordEmpty(rec)) {
       delete records[targetDate];
     } else {
       records[targetDate] = rec;
     }
     saveData(records);
-    renderCheckin();
-    renderKPIs();
-    renderHistory();
+    renderAll();
     flashSavedIndicator('已同步重訓打卡');
     showToast('已同步勾選今日重訓', `日期 ${targetDate} · 本週重訓次數已更新。`);
+  }
+
+  function replaceAllRecords(nextRecords) {
+    const cleaned = {};
+    if (nextRecords && typeof nextRecords === 'object') {
+      for (const [k, v] of Object.entries(nextRecords)) {
+        if (isValidDateStr(k)) {
+          const rec = sanitizeRecord(v);
+          if (!isRecordEmpty(rec)) cleaned[k] = rec;
+        }
+      }
+    }
+    records = cleaned;
+    saveData(records);
+    renderAll();
   }
 
   /* ============================================================
@@ -1328,6 +1513,13 @@
 
     window.BirthdayCutApp = {
       getTodayStr: () => todayStr,
+      getRecords: () => ({ ...records }),
+      replaceAllRecords,
+      getConstants: () => ({ START_DATE, END_DATE, START_WEIGHT, TARGET_WEIGHT, TOTAL_LOSS }),
+      addDays,
+      diffDays,
+      getRolling7DayAverage,
+      getTargetWeight,
       applyMealNoteToToday,
       syncStrengthTrainingToday,
       showToast,
@@ -1343,6 +1535,10 @@
 
     if (window.BirthdayCutAI && typeof window.BirthdayCutAI.init === 'function') {
       window.BirthdayCutAI.init();
+    }
+
+    if (window.BirthdayCutExtras && typeof window.BirthdayCutExtras.init === 'function') {
+      window.BirthdayCutExtras.init();
     }
 
     if (syncSummary) {
