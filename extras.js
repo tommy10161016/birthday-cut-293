@@ -367,6 +367,8 @@
     // Last 7 days habits + nutrition + water
     let fastDays = 0;
     let stepDays = 0;
+    let stepSum = 0;
+    let stepCount = 0;
     let kcalSum = 0;
     let kcalDays = 0;
     let protSum = 0;
@@ -379,6 +381,10 @@
       if (!rec) continue;
       if (rec.fasting168) fastDays += 1;
       if (rec.steps10k) stepDays += 1;
+      if (typeof rec.steps === 'number' && Number.isFinite(rec.steps)) {
+        stepSum += rec.steps;
+        stepCount += 1;
+      }
       if (typeof rec.kcal === 'number' && rec.kcal > 0) {
         kcalSum += rec.kcal;
         kcalDays += 1;
@@ -395,7 +401,10 @@
 
     const ratePct = Math.round(((fastDays + stepDays) / 14) * 100);
     el.recapHabits.textContent = `${ratePct}%`;
-    el.recapHabitsSub.textContent = `168：${fastDays}/7 天 · 萬步：${stepDays}/7 天`;
+    const avgSteps = stepCount ? Math.round(stepSum / stepCount) : null;
+    el.recapHabitsSub.textContent = avgSteps !== null
+      ? `168：${fastDays}/7 · 萬步：${stepDays}/7 · 均 ${avgSteps.toLocaleString()} 步`
+      : `168：${fastDays}/7 天 · 萬步：${stepDays}/7 天`;
 
     const avgKcal = kcalDays ? Math.round(kcalSum / kcalDays) : null;
     const avgProt = protDays ? Math.round(protSum / protDays) : null;
@@ -631,6 +640,7 @@
           weight: primary.weight !== null && primary.weight !== undefined ? primary.weight : secondary.weight,
           fasting168: Boolean(primary.fasting168 || secondary.fasting168),
           steps10k: Boolean(primary.steps10k || secondary.steps10k),
+          steps: primary.steps !== null && primary.steps !== undefined ? primary.steps : (secondary.steps ?? null),
           strengthTraining: Boolean(primary.strengthTraining || secondary.strengthTraining),
           waterMl: Math.max(Number(primary.waterMl) || 0, Number(secondary.waterMl) || 0),
           kcal: primary.kcal !== null && primary.kcal !== undefined ? primary.kcal : secondary.kcal,
