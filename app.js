@@ -355,6 +355,9 @@
   function saveData(data) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      if (window.BirthdayCutExtras && typeof window.BirthdayCutExtras.scheduleAutoSync === 'function') {
+        window.BirthdayCutExtras.scheduleAutoSync();
+      }
       return true;
     } catch (_) {
       showToast('儲存失敗', '瀏覽器儲存空間可能已滿或被停用。', 'error');
