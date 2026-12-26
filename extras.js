@@ -674,6 +674,24 @@
     return merged;
   }
 
+  async function findExistingSyncGistId(headers) {
+    try {
+      const resp = await fetch('https://api.github.com/gists?per_page=50', {
+        method: 'GET',
+        headers,
+      });
+      if (!resp.ok) return null;
+      const list = await resp.json();
+      if (!Array.isArray(list)) return null;
+      const matches = list
+        .filter((g) => g && g.files && Object.prototype.hasOwnProperty.call(g.files, GIST_FILENAME))
+        .sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0));
+      return matches.length > 0 ? matches[0].id : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   async function runCloudSync(silent = false) {
     if (isSyncing) return;
     showSyncError('');
@@ -711,6 +729,14 @@
 
       let mergedRecords = localRecords;
       let mergedPlans = localPlans;
+
+      if (!gistId) {
+        const discoveredId = await findExistingSyncGistId(headers);
+        if (discoveredId) {
+          gistId = discoveredId;
+          if (el.syncGistIdInput) el.syncGistIdInput.value = gistId;
+        }
+      }
 
       if (!gistId) {
         // Create new private Secret Gist
