@@ -16,13 +16,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=7">
+  <link rel="stylesheet" href="./styles.css?v=8">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
-  <script src="./meal-planner.js?v=7" defer></script>
-  <script src="./ai-calorie.js?v=7" defer></script>
-  <script src="./app.js?v=7" defer></script>
+  <script src="./meal-planner.js?v=8" defer></script>
+  <script src="./ai-calorie.js?v=8" defer></script>
+  <script src="./extras.js?v=8" defer></script>
+  <script src="./app.js?v=8" defer></script>
 </head>
 <body>
+  <!-- Celebratory Pastel Confetti Canvas -->
+  <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
   <!-- Toast Notification Container -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
@@ -49,11 +53,15 @@
         </div>
       </div>
       <div class="header-actions">
+        <button type="button" id="btn-cloud-sync" class="btn-ghost btn-header-cloud is-unset" aria-label="GitHub 雲端同步" title="GitHub Gist 跨裝置雲端同步">
+          <span class="cloud-sync-icon" aria-hidden="true">☁️</span>
+          <span class="cloud-sync-label" id="cloud-sync-label">雲端同步</span>
+        </button>
         <button type="button" id="btn-header-ai-key" class="btn-ghost btn-header-key is-unset" aria-label="設定 Gemini API Key">
           <span class="header-key-dot" aria-hidden="true"></span>
           <span class="header-key-label" id="header-ai-key-label">🔑 設定 API Key</span>
         </button>
-        <button type="button" id="btn-shortcuts-help" class="btn-ghost btn-shortcuts" aria-haspopup="dialog" aria-controls="shortcuts-modal">
+        <button type="button" id="btn-shortcuts-help" class="btn-ghost btn-shortcuts" aria-haspopup="dialog" aria-controls="shortcuts-modal" aria-label="iPhone 捷徑聯動" title="iPhone 捷徑聯動">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="6" y="2" width="12" height="20" rx="3"/>
             <path d="M10 18h4"/>
@@ -71,8 +79,18 @@
       <a href="#ai-calorie-section" class="quick-nav-pill">📷 AI 估熱量</a>
       <a href="#checkin-section" class="quick-nav-pill">✅ 快速打卡</a>
       <a href="#chart-section" class="quick-nav-pill">📈 體重趨勢</a>
+      <a href="#recap-section" class="quick-nav-pill">🏆 復盤徽章</a>
       <a href="#history-section" class="quick-nav-pill">📋 歷史紀錄</a>
     </nav>
+
+    <!-- Cute Interactive Mascot Companion -->
+    <button type="button" class="mascot-banner" id="mascot-banner" title="點我換一句打氣語錄">
+      <div class="mascot-avatar" id="mascot-avatar" aria-hidden="true"></div>
+      <div class="mascot-bubble">
+        <div class="mascot-title" id="mascot-title">奶油小柴陪你出發 🐾</div>
+        <div class="mascot-msg" id="mascot-msg">點我一下會換一句打氣語錄喔～</div>
+      </div>
+    </button>
 
     <!-- Section 1: KPI Cards + 3-Phase Milestone Progress -->
     <section class="section" aria-label="關鍵指標與階段進度">
@@ -530,6 +548,62 @@
         </button>
       </div>
 
+      <!-- Water Cup Tracker -->
+      <div class="water-widget" id="water-widget">
+        <div class="water-header">
+          <span class="field-label water-label">💧 喝水打卡（每次 500 ml）</span>
+          <div class="water-meta">
+            <strong class="water-total" id="water-total-label">0 / 3,000 ml</strong>
+            <button type="button" id="btn-water-plus" class="btn-water-mini">+500</button>
+            <button type="button" id="btn-water-reset" class="btn-water-mini is-ghost">歸零</button>
+          </div>
+        </div>
+        <div class="water-cups" role="group" aria-label="今日喝水杯數進度">
+          <button type="button" class="water-cup" data-ml="500" aria-pressed="false" title="500 ml">
+            <span class="cup-icon" aria-hidden="true">🥤</span>
+            <span class="cup-label">0.5L</span>
+          </button>
+          <button type="button" class="water-cup" data-ml="1000" aria-pressed="false" title="1,000 ml">
+            <span class="cup-icon" aria-hidden="true">🥤</span>
+            <span class="cup-label">1.0L</span>
+          </button>
+          <button type="button" class="water-cup" data-ml="1500" aria-pressed="false" title="1,500 ml">
+            <span class="cup-icon" aria-hidden="true">🥤</span>
+            <span class="cup-label">1.5L</span>
+          </button>
+          <button type="button" class="water-cup" data-ml="2000" aria-pressed="false" title="2,000 ml">
+            <span class="cup-icon" aria-hidden="true">🥤</span>
+            <span class="cup-label">2.0L</span>
+          </button>
+          <button type="button" class="water-cup" data-ml="2500" aria-pressed="false" title="2,500 ml">
+            <span class="cup-icon" aria-hidden="true">🥤</span>
+            <span class="cup-label">2.5L</span>
+          </button>
+          <button type="button" class="water-cup" data-ml="3000" aria-pressed="false" title="3,000 ml">
+            <span class="cup-icon" aria-hidden="true">✨</span>
+            <span class="cup-label">3.0L</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Compact Daily Nutrition Log -->
+      <div class="checkin-macros-row">
+        <div>
+          <label for="input-kcal" class="field-label">🔥 今日攝取熱量（選填）</label>
+          <div class="mini-input-wrap">
+            <input type="number" id="input-kcal" class="custom-input" inputmode="numeric" min="0" max="12000" placeholder="例如 1650">
+            <span class="mini-suffix">kcal</span>
+          </div>
+        </div>
+        <div>
+          <label for="input-protein" class="field-label">🥚 今日蛋白質（選填）</label>
+          <div class="mini-input-wrap">
+            <input type="number" id="input-protein" class="custom-input" inputmode="numeric" min="0" max="800" placeholder="例如 145">
+            <span class="mini-suffix">g</span>
+          </div>
+        </div>
+      </div>
+
       <!-- Note Input -->
       <div class="note-field">
         <label for="input-note" class="field-label">當日備註</label>
@@ -567,6 +641,43 @@
 
       <div class="chart-canvas-wrap">
         <canvas id="weight-chart" aria-label="體重與目標曲線折線圖"></canvas>
+      </div>
+    </section>
+
+    <!-- Section 3.5: Weekly Recap, Goal Pace Forecast & Milestone Badges -->
+    <section class="section card recap-card" id="recap-section" aria-labelledby="recap-title">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2 id="recap-title">每週復盤與里程碑徽章</h2>
+          <span class="badge badge-teal" id="badges-count">已解鎖 0 / 8</span>
+        </div>
+      </div>
+
+      <div class="recap-grid">
+        <div class="recap-box">
+          <span class="recap-label">📉 近 7 日平均體重</span>
+          <strong class="recap-val" id="recap-avg7">--</strong>
+          <span class="recap-sub" id="recap-avg7-delta">尚未有近 7 日體重</span>
+        </div>
+        <div class="recap-box">
+          <span class="recap-label">✅ 近 7 日習慣達成率</span>
+          <strong class="recap-val" id="recap-habits">0%</strong>
+          <span class="recap-sub" id="recap-habits-sub">168：0/7 天 · 萬步：0/7 天</span>
+        </div>
+        <div class="recap-box recap-box-wide">
+          <span class="recap-label">🍱 近 7 日平均攝取 / 飲水</span>
+          <strong class="recap-val" id="recap-nutrition">--</strong>
+          <span class="recap-sub" id="recap-nutrition-sub">記錄熱量／飲水後自動統計</span>
+        </div>
+      </div>
+
+      <div class="forecast-banner" id="forecast-banner">
+        🔮 <strong>達標預測：</strong>累積 2 天以上體重紀錄後，會自動幫你推算預計達成 <strong>68.0 kg</strong> 的日期 ✨
+      </div>
+
+      <div class="badges-section">
+        <div class="ai-sub-title">🏆 可愛成就徽章牆（點已解鎖徽章可重播彩帶 🎉）</div>
+        <div class="badges-grid" id="badges-grid"></div>
       </div>
     </section>
 
@@ -633,6 +744,53 @@
 
         <div class="modal-tip">
           <strong>iPhone 加入主畫面：</strong>使用 Safari 開啟此網頁 → 分享 →「加入主畫面」，即可全螢幕如原生 App 般使用。
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Private GitHub Gist Cloud Sync Modal -->
+  <div class="modal-backdrop" id="sync-modal" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title" hidden>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 id="sync-modal-title">☁️ 跨裝置雲端同步（私人 GitHub Gist）</h3>
+        <button type="button" id="btn-close-sync-modal" class="btn-icon-sm" aria-label="關閉雲端同步視窗">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">免費使用你自己的<strong>私人 Secret Gist</strong>，讓電腦、iPhone Safari 與主畫面 App 雙向合併所有減重與飲食紀錄（<strong>不會上傳 Gemini API Key</strong>）。</p>
+
+        <div class="sync-status-row">
+          <span class="badge badge-teal" id="sync-last-status">尚未連結 GitHub Gist</span>
+          <label class="sync-auto-toggle">
+            <input type="checkbox" id="sync-auto-check">
+            <span>開啟網頁自動同步</span>
+          </label>
+        </div>
+
+        <div class="ai-settings-row">
+          <label for="sync-token-input" class="field-label">GitHub Token（只需勾選 <code>gist</code> 權限）</label>
+          <div class="ai-key-input-wrap">
+            <input type="password" id="sync-token-input" class="custom-input" placeholder="貼上 ghp_... Token" autocomplete="off">
+            <button type="button" id="btn-toggle-sync-token" class="btn-outline">顯示</button>
+          </div>
+          <p class="ai-privacy-note">
+            <a href="https://github.com/settings/tokens/new?scopes=gist&description=BirthdayCut293Sync" target="_blank" rel="noopener noreferrer">點此一鍵開啟 GitHub Token 建立頁面</a>（已自動預勾 <code>gist</code> 權限）。
+          </p>
+        </div>
+
+        <div class="ai-settings-row">
+          <label for="sync-gist-id" class="field-label">Gist ID（第一次留空會自動建立私人 Gist）</label>
+          <div class="ai-key-input-wrap">
+            <input type="text" id="sync-gist-id" class="custom-input" placeholder="第一次留空；換手機時貼上同一組 ID" autocomplete="off">
+            <button type="button" id="btn-copy-gist-id" class="btn-outline">複製</button>
+          </div>
+        </div>
+
+        <div id="sync-error-box" class="ai-error-box" role="alert" hidden></div>
+
+        <div class="ai-settings-actions sync-modal-actions">
+          <button type="button" id="btn-clear-sync-cfg" class="btn-outline">清除設定</button>
+          <button type="button" id="btn-save-sync-cfg" class="btn-outline">僅儲存設定</button>
+          <button type="button" id="btn-run-sync-now" class="btn-primary-sm">☁️ 立即雙向同步</button>
         </div>
       </div>
     </div>
