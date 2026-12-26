@@ -1,0 +1,30 @@
+{
+  "name": "293 天生日減重倒數（30th Birthday Cut）",
+  "short_name": "293天減重",
+  "description": "追蹤到 2027/10/16（30 歲生日）為止的每日減重進度、7 日平均趨勢與習慣打卡，支援 iPhone 健康捷徑自動同步。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff9f5",
+  "theme_color": "#fff9f5",
+  "orientation": "portrait",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
