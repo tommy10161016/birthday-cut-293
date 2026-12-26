@@ -2535,6 +2535,18 @@ body {
   color: #047857;
 }
 
+.btn-header-cloud.is-syncing {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: #e0f2fe;
+  color: #0369a1;
+  animation: syncPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes syncPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.65; }
+}
+
 @media (max-width: 540px) {
   .cloud-sync-label {
     display: none;
