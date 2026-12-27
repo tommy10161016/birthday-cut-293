@@ -5,6 +5,7 @@
   const DEFAULT_MODEL = 'gemini-helium';
   const MAX_EDGE_PX = 1280;
   const JPEG_QUALITY = 0.82;
+  const MAX_PHOTOS = 8;
   const INTERACTIONS_ENDPOINT = 'https://generativelanguage.googleapis.com/v1/interactions';
 
   const MODEL_LABELS = {
@@ -71,8 +72,9 @@
    * State & DOM Cache
    * ============================================================ */
   let cfg = { apiKey: '', model: DEFAULT_MODEL };
-  let currentPhoto = null; // { base64, dataUrl, mimeType, width, height, kb }
+  let currentPhotos = []; // Array of { id, base64, dataUrl, mimeType, width, height, kb }
   let lastResult = null;
+  let itemChecks = [];
   let isAnalyzing = false;
 
   const el = {};
@@ -96,9 +98,9 @@
     el.cameraInput = document.getElementById('ai-camera-input');
     el.galleryInput = document.getElementById('ai-gallery-input');
     el.previewWrap = document.getElementById('ai-preview-wrap');
-    el.photoPreview = document.getElementById('ai-photo-preview');
+    el.previewGrid = document.getElementById('ai-preview-grid');
     el.photoMeta = document.getElementById('ai-photo-meta');
-    el.btnRemovePhoto = document.getElementById('btn-ai-remove-photo');
+    el.btnClearPhotos = document.getElementById('btn-ai-clear-photos');
 
     el.hintInput = document.getElementById('ai-food-hint');
     el.btnAnalyze = document.getElementById('btn-ai-analyze');
@@ -284,16 +286,108 @@
     return { base64, dataUrl, mimeType: 'image/jpeg', width: dstW, height: dstH, kb };
   }
 
-  async function handleSelectedFile(file) {
-    if (!file) return;
+  function updateAnalyzeBtnText() {
+    if (isAnalyzing) return;
+    if (currentPhotos.length > 1) {
+      el.btnAnalyze.innerHTML = `✨ 一次分析 ${currentPhotos.length} 張照片熱量`;
+    } else {
+      el.btnAnalyze.innerHTML = '✨ 開始 AI 分析熱量';
+    }
+  }
+
+  function renderPhotoQueue() {
+    if (!el.previewWrap || !el.previewGrid) return;
+    if (currentPhotos.length === 0) {
+      el.previewWrap.hidden = true;
+      el.previewGrid.innerHTML = '';
+      el.photoMeta.textContent = '';
+      el.dropzone.classList.remove('has-photo');
+      updateAnalyzeBtnText();
+      return;
+    }
+
+    el.previewWrap.hidden = false;
+    el.dropzone.classList.add('has-photo');
+    el.previewGrid.innerHTML = '';
+    let totalKb = 0;
+
+    currentPhotos.forEach((photo, idx) => {
+      totalKb += photo.kb;
+      const card = document.createElement('div');
+      card.className = 'ai-thumb-card';
+
+      const img = document.createElement('img');
+      img.src = photo.dataUrl;
+      img.alt = `食物照片 #${idx + 1}`;
+      card.appendChild(img);
+
+      const indexPill = document.createElement('span');
+      indexPill.className = 'ai-thumb-idx';
+      indexPill.textContent = `#${idx + 1}`;
+      card.appendChild(indexPill);
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'ai-thumb-del';
+      delBtn.setAttribute('aria-label', `移除第 ${idx + 1} 張照片`);
+      delBtn.textContent = '✕';
+      delBtn.addEventListener('click', () => removePhotoById(photo.id));
+      card.appendChild(delBtn);
+
+      const sizePill = document.createElement('span');
+      sizePill.className = 'ai-thumb-size';
+      sizePill.textContent = `${photo.kb} KB`;
+      card.appendChild(sizePill);
+
+      el.previewGrid.appendChild(card);
+    });
+
+    el.photoMeta.textContent = `已選 ${currentPhotos.length} 張照片（上限 ${MAX_PHOTOS} 張）· 共 ${totalKb} KB`;
+    updateAnalyzeBtnText();
+  }
+
+  function removePhotoById(id) {
+    currentPhotos = currentPhotos.filter((p) => p.id !== id);
+    renderPhotoQueue();
+  }
+
+  function clearAllPhotos() {
+    currentPhotos = [];
+    renderPhotoQueue();
+  }
+
+  async function handleSelectedFiles(fileList) {
+    const files = Array.from(fileList || []).filter((f) => f && f.type && f.type.startsWith('image/'));
+    if (files.length === 0) return;
     showError('');
+
+    const slotsLeft = MAX_PHOTOS - currentPhotos.length;
+    if (slotsLeft <= 0) {
+      notify('已達照片上限', `一次最多可批量上傳 ${MAX_PHOTOS} 張照片，請先移除部分照片。`, 'error');
+      el.cameraInput.value = '';
+      el.galleryInput.value = '';
+      return;
+    }
+
+    const toProcess = files.slice(0, slotsLeft);
+    if (files.length > slotsLeft) {
+      notify('部分照片略過', `一次最多 ${MAX_PHOTOS} 張，已幫你加入前 ${slotsLeft} 張。`);
+    }
+
+    let added = 0;
     try {
-      const compressed = await compressImageFile(file);
-      currentPhoto = compressed;
-      el.photoPreview.src = compressed.dataUrl;
-      el.photoMeta.textContent = `${compressed.width}×${compressed.height} · JPEG ${compressed.kb} KB`;
-      el.previewWrap.hidden = false;
-      el.dropzone.classList.add('has-photo');
+      for (const file of toProcess) {
+        const compressed = await compressImageFile(file);
+        currentPhotos.push({
+          id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          ...compressed,
+        });
+        added += 1;
+      }
+      renderPhotoQueue();
+      if (added > 1) {
+        notify(`已加入 ${added} 張照片`, `目前共 ${currentPhotos.length} 張，可一次送出分析。`);
+      }
     } catch (err) {
       showError(err.message || '圖片處理失敗');
       notify('圖片處理失敗', err.message || '', 'error');
@@ -303,22 +397,23 @@
     }
   }
 
-  function removePhoto() {
-    currentPhoto = null;
-    el.photoPreview.removeAttribute('src');
-    el.photoMeta.textContent = '';
-    el.previewWrap.hidden = true;
-    el.dropzone.classList.remove('has-photo');
-  }
-
   /* ============================================================
    * Gemini Interactions API (v1) Request & Parsing
    * ============================================================ */
   function buildPromptText(hintText) {
-    const lines = ['請分析這份餐點的熱量與三大營養素（蛋白質、碳水、脂肪），並拆解各品項。'];
-    if (currentPhoto && hintText) {
+    const photoCount = currentPhotos.length;
+    const lines = [];
+    if (photoCount > 1) {
+      lines.push(
+        `這裡共有 ${photoCount} 張食物照片（可能是不同餐盤或同一餐點的不同角度）。請綜合分析全部照片中的餐點、拆解每一項食材，避免重複計算明顯相同的同一道菜，並給出總熱量與三大營養素（蛋白質、碳水、脂肪）。`
+      );
+    } else {
+      lines.push('請分析這份餐點的熱量與三大營養素（蛋白質、碳水、脂肪），並拆解各品項。');
+    }
+
+    if (photoCount > 0 && hintText) {
       lines.push(`使用者補充說明：${hintText}`);
-    } else if (!currentPhoto && hintText) {
+    } else if (photoCount === 0 && hintText) {
       lines.push(`使用者餐點文字描述：${hintText}`);
     }
 
@@ -412,8 +507,8 @@
     }
 
     const hintText = el.hintInput.value.trim();
-    if (!currentPhoto && !hintText) {
-      const msg = '請先拍照／上傳食物照片，或輸入文字餐點描述。';
+    if (currentPhotos.length === 0 && !hintText) {
+      const msg = '請先拍照／批量上傳食物照片，或輸入文字餐點描述。';
       showError(msg);
       notify('缺少餐點資訊', msg, 'error');
       return;
@@ -422,16 +517,19 @@
     isAnalyzing = true;
     el.btnAnalyze.disabled = true;
     el.btnAnalyze.classList.add('is-loading');
-    el.btnAnalyze.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>Gemini 分析中...</span>`;
+    const loadingText = currentPhotos.length > 1
+      ? `Gemini 批量分析 ${currentPhotos.length} 張中...`
+      : 'Gemini 分析中...';
+    el.btnAnalyze.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>${loadingText}</span>`;
 
     const inputParts = [];
-    if (currentPhoto) {
+    currentPhotos.forEach((photo) => {
       inputParts.push({
         type: 'image',
-        mime_type: currentPhoto.mimeType,
-        data: currentPhoto.base64,
+        mime_type: photo.mimeType,
+        data: photo.base64,
       });
-    }
+    });
     inputParts.push({
       type: 'text',
       text: buildPromptText(hintText),
@@ -497,13 +595,34 @@
       isAnalyzing = false;
       el.btnAnalyze.disabled = false;
       el.btnAnalyze.classList.remove('is-loading');
-      el.btnAnalyze.innerHTML = '✨ 開始 AI 分析熱量';
+      updateAnalyzeBtnText();
     }
   }
 
   /* ============================================================
    * Render Result & Integrations
    * ============================================================ */
+  function recalcCheckedTotals() {
+    if (!lastResult || !Array.isArray(lastResult.items) || lastResult.items.length === 0) return;
+    let sumKcal = 0;
+    let sumP = 0;
+    let sumC = 0;
+    let sumF = 0;
+    lastResult.items.forEach((item, idx) => {
+      if (itemChecks[idx] === false) return;
+      sumKcal += item.kcal;
+      sumP += item.protein;
+      sumC += item.carbs;
+      sumF += item.fat;
+    });
+    el.macroKcal.textContent = String(sumKcal);
+    el.macroProtein.textContent = `${sumP}g`;
+    el.macroCarbs.textContent = `${sumC}g`;
+    el.macroFat.textContent = `${sumF}g`;
+    el.addKcal.value = String(sumKcal);
+    el.addProtein.value = String(sumP);
+  }
+
   function renderResult(res) {
     el.resultCard.hidden = false;
     el.resultTitle.textContent = res.meal_title;
@@ -517,20 +636,36 @@
     el.macroCarbs.textContent = `${res.total_carbs}g`;
     el.macroFat.textContent = `${res.total_fat}g`;
 
+    itemChecks = res.items.map(() => true);
     el.itemsList.innerHTML = '';
-    res.items.forEach((item) => {
+    res.items.forEach((item, idx) => {
       const li = document.createElement('li');
       li.className = 'ai-item-row';
 
-      const left = document.createElement('div');
-      left.className = 'ai-item-left';
+      const left = document.createElement('label');
+      left.className = 'ai-item-left ai-item-check-label';
+
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.className = 'ai-item-checkbox';
+      chk.checked = true;
+      chk.addEventListener('change', () => {
+        itemChecks[idx] = chk.checked;
+        li.classList.toggle('is-unchecked', !chk.checked);
+        recalcCheckedTotals();
+      });
+
+      const textWrap = document.createElement('span');
+      textWrap.className = 'ai-item-text-wrap';
       const nameEl = document.createElement('span');
       nameEl.className = 'ai-item-name';
       nameEl.textContent = item.name;
       const portionEl = document.createElement('span');
       portionEl.className = 'ai-item-portion';
       portionEl.textContent = item.portion;
-      left.append(nameEl, portionEl);
+      textWrap.append(nameEl, portionEl);
+
+      left.append(chk, textWrap);
 
       const right = document.createElement('div');
       right.className = 'ai-item-right';
@@ -635,11 +770,11 @@
 
     el.btnCamera.addEventListener('click', () => el.cameraInput.click());
     el.btnGallery.addEventListener('click', () => el.galleryInput.click());
-    el.cameraInput.addEventListener('change', (e) => handleSelectedFile(e.target.files?.[0]));
-    el.galleryInput.addEventListener('change', (e) => handleSelectedFile(e.target.files?.[0]));
-    el.btnRemovePhoto.addEventListener('click', removePhoto);
+    el.cameraInput.addEventListener('change', (e) => handleSelectedFiles(e.target.files));
+    el.galleryInput.addEventListener('change', (e) => handleSelectedFiles(e.target.files));
+    if (el.btnClearPhotos) el.btnClearPhotos.addEventListener('click', clearAllPhotos);
 
-    // Drag & Drop support
+    // Drag & Drop support (multi-file!)
     ['dragenter', 'dragover'].forEach((evt) => {
       el.dropzone.addEventListener(evt, (e) => {
         e.preventDefault();
@@ -653,23 +788,24 @@
       });
     });
     el.dropzone.addEventListener('drop', (e) => {
-      const file = e.dataTransfer?.files?.[0];
-      if (file) handleSelectedFile(file);
+      const files = e.dataTransfer?.files;
+      if (files && files.length > 0) handleSelectedFiles(files);
     });
 
     // Clipboard paste image support inside AI section
     el.section.addEventListener('paste', (e) => {
       const items = e.clipboardData?.items;
       if (!items) return;
+      const imageFiles = [];
       for (const item of items) {
         if (item.type.startsWith('image/')) {
           const file = item.getAsFile();
-          if (file) {
-            e.preventDefault();
-            handleSelectedFile(file);
-            break;
-          }
+          if (file) imageFiles.push(file);
         }
+      }
+      if (imageFiles.length > 0) {
+        e.preventDefault();
+        handleSelectedFiles(imageFiles);
       }
     });
 
