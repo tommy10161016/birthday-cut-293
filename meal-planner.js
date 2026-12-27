@@ -407,6 +407,9 @@
     if (window.BirthdayCutFoodHistory && typeof window.BirthdayCutFoodHistory.refresh === 'function') {
       window.BirthdayCutFoodHistory.refresh();
     }
+    if (window.BirthdayCutExtras && typeof window.BirthdayCutExtras.refresh === 'function') {
+      window.BirthdayCutExtras.refresh();
+    }
     if (window.BirthdayCutExtras && typeof window.BirthdayCutExtras.scheduleAutoSync === 'function') {
       window.BirthdayCutExtras.scheduleAutoSync();
     }
