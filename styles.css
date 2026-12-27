@@ -3336,3 +3336,366 @@ body {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* ============================================================
+ * Daily Command Deck: Calorie Budget + 168 / 8h Fasting Timer
+ * ============================================================ */
+.daily-deck-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.budget-card,
+.fasting-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.budget-card {
+  border-top: 4px solid #ff9a76;
+  background: linear-gradient(150deg, #fffaf4 0%, #ffffff 60%);
+}
+
+.fasting-card {
+  border-top: 4px solid #38bdf8;
+  background: linear-gradient(150deg, #f2faff 0%, #ffffff 60%);
+}
+
+.deck-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.deck-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.deck-card-head h3 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: var(--text);
+}
+
+.budget-hero-val {
+  font-size: 1.7rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-hero-val.is-ok {
+  color: #059669;
+}
+
+.budget-hero-val.is-over {
+  color: var(--rose);
+}
+
+.budget-equation {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-track {
+  height: 11px;
+}
+
+.budget-protein-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.budget-protein-text {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-protein-track {
+  height: 7px;
+}
+
+.budget-editor {
+  background: #fff4f1;
+  border: 1px dashed rgba(255, 107, 139, 0.4);
+  border-radius: 14px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.budget-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* Fasting Timer */
+.fasting-mini-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.fasting-clock {
+  font-size: 2.05rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.fasting-clock.is-eating {
+  color: #0f766e;
+}
+
+.fasting-clock.is-over {
+  color: var(--rose);
+}
+
+.fasting-clock.is-fasting {
+  color: #6d28d9;
+}
+
+.fasting-clock.is-done {
+  color: #059669;
+}
+
+.fasting-clock-sub {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.fasting-deadline-box {
+  background: #f5f3f7;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 9px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.fasting-deadline-box.is-eating {
+  background: #ecfdf5;
+  border-color: rgba(16, 185, 129, 0.38);
+  color: #065f46;
+}
+
+.fasting-deadline-box.is-over {
+  background: #fff1f2;
+  border-color: #fda4af;
+  color: #be123c;
+}
+
+.fasting-deadline-box.is-fasting {
+  background: #f5f3ff;
+  border-color: rgba(139, 92, 246, 0.35);
+  color: #5b21b6;
+}
+
+.fasting-deadline-box.is-done {
+  background: #d1fae5;
+  border-color: #10b981;
+  color: #065f46;
+}
+
+.fasting-track {
+  height: 9px;
+}
+
+.fasting-fill {
+  background: linear-gradient(90deg, #14b8a6, #38bdf8);
+}
+
+.fasting-fill.is-over {
+  background: linear-gradient(90deg, #fb923c, #e11d48);
+}
+
+.fasting-fill.is-fasting {
+  background: linear-gradient(90deg, #8b5cf6, #c084fc);
+}
+
+.fasting-fill.is-done {
+  background: linear-gradient(90deg, #10b981, #34d399);
+}
+
+.fasting-time-editor {
+  background: #f0f9ff;
+  border: 1px dashed rgba(14, 165, 233, 0.45);
+  border-radius: 14px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fasting-time-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fasting-time-row .custom-input {
+  flex: 1;
+  color-scheme: light;
+}
+
+.btn-fasting-primary {
+  width: 100%;
+  border: none;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  padding: 11px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  color: #ffffff;
+  transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-fasting-primary:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
+.btn-fasting-primary:active {
+  transform: scale(0.97);
+}
+
+.btn-fasting-primary.is-start {
+  background: linear-gradient(90deg, #ff6b8b, #ff9472);
+  box-shadow: 0 6px 16px rgba(255, 107, 139, 0.28);
+}
+
+.btn-fasting-primary.is-stop {
+  background: linear-gradient(90deg, #8b5cf6, #6366f1);
+  box-shadow: 0 6px 16px rgba(139, 92, 246, 0.28);
+}
+
+/* ============================================================
+ * Batch Multi-Photo Preview Queue & Checkable AI Items
+ * ============================================================ */
+.ai-preview-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+.ai-thumb-card {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(59, 45, 56, 0.12);
+  background: #fff4f1;
+}
+
+.ai-thumb-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ai-thumb-idx {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  background: rgba(59, 45, 56, 0.78);
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.ai-thumb-del {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(225, 29, 72, 0.9);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ai-thumb-size {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  background: rgba(255, 255, 255, 0.88);
+  color: #3b2d38;
+  font-size: 0.6rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 6px;
+}
+
+.ai-item-check-label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.ai-item-checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--pink);
+  flex-shrink: 0;
+}
+
+.ai-item-text-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ai-item-row.is-unchecked {
+  opacity: 0.45;
+}
+
+.ai-item-row.is-unchecked .ai-item-name {
+  text-decoration: line-through;
+}
+
+@media (min-width: 768px) {
+  .daily-deck-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ai-preview-grid {
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  }
+}
