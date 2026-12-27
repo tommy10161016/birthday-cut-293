@@ -1624,6 +1624,23 @@
     showToast('已同步勾選今日重訓', `日期 ${targetDate} · 本週重訓次數已更新。`);
   }
 
+  function syncFasting168Today(flag) {
+    const targetDate = clampDateToPlan(todayStr);
+    selectedDate = targetDate;
+    const rec = records[targetDate] ? { ...records[targetDate] } : createEmptyRecord();
+    rec.fasting168 = Boolean(flag);
+    rec.updatedAt = Date.now();
+    if (isRecordEmpty(rec)) {
+      delete records[targetDate];
+    } else {
+      records[targetDate] = rec;
+    }
+    saveData(records);
+    renderAll();
+    flashSavedIndicator('已同步 168 斷食');
+    showToast('🎉 已自動勾選今日 168 斷食', `日期 ${targetDate} · 連續 Streak 已更新！`);
+  }
+
   function replaceAllRecords(nextRecords) {
     const cleaned = {};
     if (nextRecords && typeof nextRecords === 'object') {
@@ -1659,6 +1676,7 @@
       getTargetWeight,
       applyMealNoteToToday,
       syncStrengthTrainingToday,
+      syncFasting168Today,
       jumpToCheckinDate,
       refreshChartLayout,
       showToast,
