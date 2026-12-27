@@ -4,6 +4,10 @@
   const BADGES_KEY = 'birthday_cut_293_unlocked_badges';
   const GIST_CFG_KEY = 'birthday_cut_293_gist_cfg';
   const GIST_FILENAME = 'birthday_cut_293_sync.json';
+  const BUDGET_CFG_KEY = 'birthday_cut_293_budget_cfg';
+  const FASTING_STATE_KEY = 'birthday_cut_293_fasting_state';
+  const EIGHT_HOURS_MS = 8 * 3600 * 1000;
+  const SIXTEEN_HOURS_MS = 16 * 3600 * 1000;
   const WEEKLY_STRENGTH_GOAL = 4;
 
   /* ============================================================
@@ -114,11 +118,42 @@
   let pendingAutoSync = false;
   let autoSyncTimer = null;
   let lastSyncTimestampMs = 0;
+  let budgetCfg = { customKcal: null, customProtein: null };
+  let fastingState = { mode: 'idle', eatingStartAt: null, fastingStartAt: null, autoCheckedKey: '', updatedAt: 0 };
+  let fastingTimerId = null;
 
   const el = {};
 
   function cacheDom() {
     el.confettiCanvas = document.getElementById('confetti-canvas');
+
+    // Calorie Budget Card
+    el.budgetModeBadge = document.getElementById('budget-mode-badge');
+    el.budgetHeroVal = document.getElementById('budget-hero-val');
+    el.budgetEquation = document.getElementById('budget-equation');
+    el.budgetKcalFill = document.getElementById('budget-kcal-fill');
+    el.budgetProteinText = document.getElementById('budget-protein-text');
+    el.budgetProteinFill = document.getElementById('budget-protein-fill');
+    el.btnBudgetSettings = document.getElementById('btn-budget-settings');
+    el.budgetEditor = document.getElementById('budget-editor');
+    el.budgetCustomKcal = document.getElementById('budget-custom-kcal');
+    el.budgetCustomProtein = document.getElementById('budget-custom-protein');
+    el.btnBudgetSave = document.getElementById('btn-budget-save');
+    el.btnBudgetReset = document.getElementById('btn-budget-reset');
+
+    // 168 Fasting / 8h Eating Timer Card
+    el.fastingBadge = document.getElementById('fasting-status-badge');
+    el.fastingClock = document.getElementById('fasting-clock');
+    el.fastingClockSub = document.getElementById('fasting-clock-sub');
+    el.fastingDeadline = document.getElementById('fasting-deadline-box');
+    el.fastingFill = document.getElementById('fasting-progress-fill');
+    el.btnFastingPrimary = document.getElementById('btn-fasting-primary');
+    el.btnFastingEditTime = document.getElementById('btn-fasting-edit-time');
+    el.btnFastingReset = document.getElementById('btn-fasting-reset');
+    el.fastingTimeEditor = document.getElementById('fasting-time-editor');
+    el.fastingTimeInput = document.getElementById('fasting-time-input');
+    el.btnFastingTimeSave = document.getElementById('btn-fasting-time-save');
+    el.btnFastingTimeCancel = document.getElementById('btn-fasting-time-cancel');
 
     // Mascot
     el.mascotBanner = document.getElementById('mascot-banner');
@@ -290,6 +325,314 @@
       .sort()
       .map((d) => ({ date: d, weight: records[d]?.weight }))
       .filter((e) => typeof e.weight === 'number' && Number.isFinite(e.weight));
+  }
+
+  /* ============================================================
+   * Remaining Calorie Budget Card
+   * ============================================================ */
+  function loadBudgetCfg() {
+    try {
+      const raw = localStorage.getItem(BUDGET_CFG_KEY);
+      if (!raw) return { customKcal: null, customProtein: null };
+      const p = JSON.parse(raw);
+      return {
+        customKcal: Number.isFinite(Number(p?.customKcal)) && Number(p.customKcal) > 500 ? Math.round(Number(p.customKcal)) : null,
+        customProtein: Number.isFinite(Number(p?.customProtein)) && Number(p.customProtein) > 20 ? Math.round(Number(p.customProtein)) : null,
+      };
+    } catch (_) {
+      return { customKcal: null, customProtein: null };
+    }
+  }
+
+  function saveBudgetCfg() {
+    try {
+      localStorage.setItem(BUDGET_CFG_KEY, JSON.stringify(budgetCfg));
+    } catch (_) {
+      // Ignore
+    }
+  }
+
+  function renderBudget(records, todayStr) {
+    if (!el.budgetHeroVal) return;
+    const todayRec = records[todayStr] || null;
+    const plannerCtx =
+      window.BirthdayCutMealPlanner && typeof window.BirthdayCutMealPlanner.getTodayContext === 'function'
+        ? window.BirthdayCutMealPlanner.getTodayContext()
+        : null;
+
+    const isTrain = Boolean((plannerCtx && plannerCtx.isTrain) || (todayRec && todayRec.strengthTraining));
+    const defaultKcal = isTrain ? 1950 : 1700;
+    const defaultProtein = isTrain ? 160 : 145;
+
+    const targetKcal = budgetCfg.customKcal || defaultKcal;
+    const targetProtein = budgetCfg.customProtein || defaultProtein;
+
+    if (el.budgetModeBadge) {
+      if (budgetCfg.customKcal) {
+        el.budgetModeBadge.textContent = '自訂目標';
+        el.budgetModeBadge.className = 'badge badge-teal';
+      } else if (isTrain) {
+        el.budgetModeBadge.textContent = '🏋️ 重訓日額度';
+        el.budgetModeBadge.className = 'badge badge-green';
+      } else {
+        el.budgetModeBadge.textContent = '🚶 一般日額度';
+        el.budgetModeBadge.className = 'badge badge-neutral';
+      }
+    }
+
+    const recKcal = todayRec && typeof todayRec.kcal === 'number' && todayRec.kcal > 0 ? todayRec.kcal : 0;
+    const recProt = todayRec && typeof todayRec.protein === 'number' && todayRec.protein > 0 ? todayRec.protein : 0;
+    const planKcal = plannerCtx && plannerCtx.selectedKcal > 0 ? plannerCtx.selectedKcal : 0;
+    const planProt = plannerCtx && plannerCtx.selectedProtein > 0 ? plannerCtx.selectedProtein : 0;
+
+    const consumedKcal = Math.max(recKcal, planKcal);
+    const consumedProt = Math.max(recProt, planProt);
+    const remainingKcal = targetKcal - consumedKcal;
+    const remainingProt = Math.max(0, targetProtein - consumedProt);
+
+    if (remainingKcal >= 0) {
+      el.budgetHeroVal.textContent = `還可以吃 ${remainingKcal.toLocaleString()} kcal`;
+      el.budgetHeroVal.className = 'budget-hero-val is-ok';
+    } else {
+      el.budgetHeroVal.textContent = `已超出 ${Math.abs(remainingKcal).toLocaleString()} kcal`;
+      el.budgetHeroVal.className = 'budget-hero-val is-over';
+    }
+
+    el.budgetEquation.textContent = `目標 ${targetKcal.toLocaleString()} − 已吃 ${consumedKcal.toLocaleString()} = ${remainingKcal >= 0 ? '剩餘' : '超標'} ${Math.abs(remainingKcal).toLocaleString()} kcal`;
+
+    const kcalPct = Math.min(100, Math.round((consumedKcal / Math.max(1, targetKcal)) * 100));
+    el.budgetKcalFill.style.width = `${kcalPct}%`;
+    el.budgetKcalFill.classList.toggle('is-over', consumedKcal > targetKcal);
+
+    el.budgetProteinText.textContent =
+      remainingProt > 0
+        ? `🥚 蛋白質還差 ${remainingProt} g（已吃 ${consumedProt} / ${targetProtein} g）`
+        : `🥚 蛋白質已達標 🎉（${consumedProt} / ${targetProtein} g）`;
+    const protPct = Math.min(100, Math.round((consumedProt / Math.max(1, targetProtein)) * 100));
+    el.budgetProteinFill.style.width = `${protPct}%`;
+    el.budgetProteinFill.classList.toggle('is-good', consumedProt >= targetProtein);
+  }
+
+  /* ============================================================
+   * 168 Fasting / 8-Hour Eating Window Timer
+   * ============================================================ */
+  function loadFastingState() {
+    try {
+      const raw = localStorage.getItem(FASTING_STATE_KEY);
+      if (!raw) return { mode: 'idle', eatingStartAt: null, fastingStartAt: null, autoCheckedKey: '', updatedAt: 0 };
+      const p = JSON.parse(raw);
+      return {
+        mode: ['idle', 'eating', 'fasting'].includes(p?.mode) ? p.mode : 'idle',
+        eatingStartAt: typeof p?.eatingStartAt === 'number' ? p.eatingStartAt : null,
+        fastingStartAt: typeof p?.fastingStartAt === 'number' ? p.fastingStartAt : null,
+        autoCheckedKey: typeof p?.autoCheckedKey === 'string' ? p.autoCheckedKey : '',
+        updatedAt: typeof p?.updatedAt === 'number' ? p.updatedAt : 0,
+      };
+    } catch (_) {
+      return { mode: 'idle', eatingStartAt: null, fastingStartAt: null, autoCheckedKey: '', updatedAt: 0 };
+    }
+  }
+
+  function saveFastingState(triggerSync = true) {
+    try {
+      localStorage.setItem(FASTING_STATE_KEY, JSON.stringify(fastingState));
+    } catch (_) {
+      // Ignore
+    }
+    if (triggerSync) scheduleAutoSync();
+  }
+
+  function formatHM(ts) {
+    const d = new Date(ts);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  function formatDayPrefix(ts) {
+    const target = new Date(ts);
+    const now = new Date();
+    if (
+      target.getFullYear() === now.getFullYear() &&
+      target.getMonth() === now.getMonth() &&
+      target.getDate() === now.getDate()
+    ) {
+      return '今日';
+    }
+    const tmr = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    if (
+      target.getFullYear() === tmr.getFullYear() &&
+      target.getMonth() === tmr.getMonth() &&
+      target.getDate() === tmr.getDate()
+    ) {
+      return '明日';
+    }
+    return `${target.getMonth() + 1}/${target.getDate()}`;
+  }
+
+  function formatHMS(ms) {
+    const totalSec = Math.max(0, Math.floor(Math.abs(ms) / 1000));
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function renderFastingTimer() {
+    if (!el.fastingClock) return;
+    const now = Date.now();
+    const mode = fastingState.mode;
+
+    if (mode === 'eating' && fastingState.eatingStartAt) {
+      const start = fastingState.eatingStartAt;
+      const deadline = start + EIGHT_HOURS_MS;
+      const remaining = deadline - now;
+      const elapsed = Math.max(0, now - start);
+      const pct = Math.min(100, Math.round((elapsed / EIGHT_HOURS_MS) * 100));
+
+      el.fastingFill.style.width = `${pct}%`;
+      el.fastingFill.classList.remove('is-fasting', 'is-done');
+      el.fastingFill.classList.toggle('is-over', remaining < 0);
+
+      if (remaining >= 0) {
+        el.fastingBadge.textContent = '🍽️ 進食窗進行中';
+        el.fastingBadge.className = 'badge badge-teal';
+        el.fastingClock.textContent = formatHMS(remaining);
+        el.fastingClock.className = 'fasting-clock is-eating';
+        el.fastingClockSub.textContent = `剩餘進食時間（已進食 ${Math.floor(elapsed / 60000)} 分）`;
+        el.fastingDeadline.innerHTML = `⏰ <strong>${formatDayPrefix(deadline)}應於 ${formatHM(deadline)} 前完成進食</strong>（${formatHM(start)} 開始）`;
+        el.fastingDeadline.className = 'fasting-deadline-box is-eating';
+      } else {
+        el.fastingBadge.textContent = '⚠️ 已超過 8h';
+        el.fastingBadge.className = 'badge badge-amber';
+        el.fastingClock.textContent = `+${formatHMS(remaining)}`;
+        el.fastingClock.className = 'fasting-clock is-over';
+        el.fastingClockSub.textContent = '超過 8 小時進食窗囉，記得收口！';
+        el.fastingDeadline.innerHTML = `⏰ <strong>原定 ${formatDayPrefix(deadline)} ${formatHM(deadline)} 結束進食</strong>（${formatHM(start)} 開始）`;
+        el.fastingDeadline.className = 'fasting-deadline-box is-over';
+      }
+
+      el.btnFastingPrimary.textContent = '🌙 結束進食（開始 16h 斷食）';
+      el.btnFastingPrimary.className = 'btn-fasting-primary is-stop';
+      el.btnFastingEditTime.hidden = false;
+      el.btnFastingReset.hidden = false;
+      return;
+    }
+
+    if (mode === 'fasting' && fastingState.fastingStartAt) {
+      const start = fastingState.fastingStartAt;
+      const target = start + SIXTEEN_HOURS_MS;
+      const remaining = target - now;
+      const elapsed = Math.max(0, now - start);
+      const pct = Math.min(100, Math.round((elapsed / SIXTEEN_HOURS_MS) * 100));
+
+      el.fastingFill.style.width = `${pct}%`;
+      el.fastingFill.classList.remove('is-over');
+      el.fastingFill.classList.toggle('is-fasting', remaining > 0);
+      el.fastingFill.classList.toggle('is-done', remaining <= 0);
+
+      const hDone = Math.floor(elapsed / 3600000);
+      const mDone = Math.floor((elapsed % 3600000) / 60000);
+
+      if (remaining > 0) {
+        el.fastingBadge.textContent = '🌙 16h 斷食中';
+        el.fastingBadge.className = 'badge badge-neutral';
+        el.fastingClock.textContent = formatHMS(remaining);
+        el.fastingClock.className = 'fasting-clock is-fasting';
+        el.fastingClockSub.textContent = `距滿 16 小時還剩（已斷食 ${hDone}h ${mDone}m）`;
+        el.fastingDeadline.innerHTML = `☀️ <strong>預計 ${formatDayPrefix(target)} ${formatHM(target)} 可開始進食</strong>（${formatHM(start)} 開始斷食）`;
+        el.fastingDeadline.className = 'fasting-deadline-box is-fasting';
+      } else {
+        el.fastingBadge.textContent = '🎉 達成 168 斷食！';
+        el.fastingBadge.className = 'badge badge-green';
+        el.fastingClock.textContent = formatHMS(elapsed);
+        el.fastingClock.className = 'fasting-clock is-done';
+        el.fastingClockSub.textContent = '已滿 16 小時！太強了～';
+        el.fastingDeadline.innerHTML = `✅ <strong>${formatDayPrefix(target)} ${formatHM(target)} 已達標 16 小時</strong>（已自動勾選 168）`;
+        el.fastingDeadline.className = 'fasting-deadline-box is-done';
+
+        const key = String(start);
+        if (fastingState.autoCheckedKey !== key) {
+          fastingState.autoCheckedKey = key;
+          fastingState.updatedAt = Date.now();
+          saveFastingState(true);
+          if (app() && typeof app().syncFasting168Today === 'function') {
+            app().syncFasting168Today(true);
+          }
+          celebrate(70);
+        }
+      }
+
+      el.btnFastingPrimary.textContent = '🍽️ 開始進食（倒數 8h）';
+      el.btnFastingPrimary.className = 'btn-fasting-primary is-start';
+      el.btnFastingEditTime.hidden = false;
+      el.btnFastingReset.hidden = false;
+      return;
+    }
+
+    // Idle state
+    el.fastingBadge.textContent = '⏳ 尚未開始進食';
+    el.fastingBadge.className = 'badge badge-neutral';
+    el.fastingClock.textContent = '08:00:00';
+    el.fastingClock.className = 'fasting-clock';
+    el.fastingClockSub.textContent = '168 斷食法：8 小時進食窗倒數';
+    el.fastingDeadline.innerHTML = '按下「開始進食」後立即倒數 8 小時，並算出今日收口時間';
+    el.fastingDeadline.className = 'fasting-deadline-box';
+    el.fastingFill.style.width = '0%';
+    el.fastingFill.className = 'nutrition-fill fasting-fill';
+    el.btnFastingPrimary.textContent = '🍽️ 開始進食（倒數 8h）';
+    el.btnFastingPrimary.className = 'btn-fasting-primary is-start';
+    el.btnFastingEditTime.hidden = true;
+    el.btnFastingReset.hidden = true;
+  }
+
+  function startEatingWindow() {
+    const now = Date.now();
+    // If ending a completed 16h fast, ensure today's 168 toggle is checked
+    if (fastingState.mode === 'fasting' && fastingState.fastingStartAt && now - fastingState.fastingStartAt >= SIXTEEN_HOURS_MS) {
+      if (app() && typeof app().syncFasting168Today === 'function') {
+        app().syncFasting168Today(true);
+      }
+    }
+    fastingState = {
+      mode: 'eating',
+      eatingStartAt: now,
+      fastingStartAt: null,
+      autoCheckedKey: fastingState.autoCheckedKey || '',
+      updatedAt: now,
+    };
+    saveFastingState(true);
+    if (el.fastingTimeEditor) el.fastingTimeEditor.hidden = true;
+    renderFastingTimer();
+    const deadline = now + EIGHT_HOURS_MS;
+    notify('🍽️ 已開始進食（倒數 8 小時）', `今日應於 ${formatHM(deadline)} 前完成進食！`);
+  }
+
+  function endEatingWindow() {
+    const now = Date.now();
+    fastingState = {
+      mode: 'fasting',
+      eatingStartAt: fastingState.eatingStartAt,
+      fastingStartAt: now,
+      autoCheckedKey: fastingState.autoCheckedKey || '',
+      updatedAt: now,
+    };
+    saveFastingState(true);
+    if (el.fastingTimeEditor) el.fastingTimeEditor.hidden = true;
+    renderFastingTimer();
+    const target = now + SIXTEEN_HOURS_MS;
+    notify('🌙 已結束進食，開始 16h 斷食', `預計 ${formatDayPrefix(target)} ${formatHM(target)} 可開始下一輪進食。`);
+  }
+
+  function resetFastingTimer() {
+    fastingState = { mode: 'idle', eatingStartAt: null, fastingStartAt: null, autoCheckedKey: '', updatedAt: Date.now() };
+    saveFastingState(true);
+    if (el.fastingTimeEditor) el.fastingTimeEditor.hidden = true;
+    renderFastingTimer();
+    notify('已重置斷食計時器');
+  }
+
+  function startFastingTicker() {
+    if (fastingTimerId) clearInterval(fastingTimerId);
+    fastingTimerId = setInterval(renderFastingTimer, 1000);
   }
 
   /* ============================================================
@@ -746,7 +1089,7 @@
           files: {
             [GIST_FILENAME]: {
               content: JSON.stringify(
-                { version: 1, updatedAt: Date.now(), records: mergedRecords, mealPlans: mergedPlans },
+                { version: 1, updatedAt: Date.now(), records: mergedRecords, mealPlans: mergedPlans, fastingState },
                 null,
                 2
               ),
@@ -780,6 +1123,21 @@
             const remoteData = JSON.parse(fileObj.content);
             mergedRecords = mergeRecords(localRecords, remoteData.records || {});
             mergedPlans = mergeMealPlans(localPlans, remoteData.mealPlans || {});
+            if (remoteData.fastingState && typeof remoteData.fastingState === 'object') {
+              const rTime = Number(remoteData.fastingState.updatedAt) || 0;
+              const lTime = Number(fastingState.updatedAt) || 0;
+              if (rTime > lTime) {
+                fastingState = {
+                  mode: ['idle', 'eating', 'fasting'].includes(remoteData.fastingState.mode) ? remoteData.fastingState.mode : 'idle',
+                  eatingStartAt: typeof remoteData.fastingState.eatingStartAt === 'number' ? remoteData.fastingState.eatingStartAt : null,
+                  fastingStartAt: typeof remoteData.fastingState.fastingStartAt === 'number' ? remoteData.fastingState.fastingStartAt : null,
+                  autoCheckedKey: typeof remoteData.fastingState.autoCheckedKey === 'string' ? remoteData.fastingState.autoCheckedKey : '',
+                  updatedAt: rTime,
+                };
+                saveFastingState(false);
+                renderFastingTimer();
+              }
+            }
           } catch (_) {
             // Keep local if remote JSON is corrupt
           }
@@ -793,7 +1151,7 @@
             files: {
               [GIST_FILENAME]: {
                 content: JSON.stringify(
-                  { version: 1, updatedAt: Date.now(), records: mergedRecords, mealPlans: mergedPlans },
+                  { version: 1, updatedAt: Date.now(), records: mergedRecords, mealPlans: mergedPlans, fastingState },
                   null,
                   2
                 ),
@@ -851,12 +1209,101 @@
     if (!app()) return;
     const records = app().getRecords();
     const todayStr = app().getTodayStr();
+    renderBudget(records, todayStr);
+    renderFastingTimer();
     renderMascot(records, todayStr);
     renderRecap(records, todayStr);
     renderBadges(records);
   }
 
   function bindEvents() {
+    // Budget custom target editor
+    if (el.btnBudgetSettings) {
+      el.btnBudgetSettings.addEventListener('click', () => {
+        el.budgetEditor.hidden = !el.budgetEditor.hidden;
+        if (!el.budgetEditor.hidden) {
+          el.budgetCustomKcal.value = budgetCfg.customKcal ? String(budgetCfg.customKcal) : '';
+          el.budgetCustomProtein.value = budgetCfg.customProtein ? String(budgetCfg.customProtein) : '';
+          el.budgetCustomKcal.focus();
+        }
+      });
+    }
+    if (el.btnBudgetSave) {
+      el.btnBudgetSave.addEventListener('click', () => {
+        const k = Math.round(Number(el.budgetCustomKcal.value));
+        const p = Math.round(Number(el.budgetCustomProtein.value));
+        budgetCfg.customKcal = Number.isFinite(k) && k >= 500 && k <= 8000 ? k : null;
+        budgetCfg.customProtein = Number.isFinite(p) && p >= 20 && p <= 500 ? p : null;
+        saveBudgetCfg();
+        el.budgetEditor.hidden = true;
+        refresh();
+        notify('已更新今日目標額度');
+      });
+    }
+    if (el.btnBudgetReset) {
+      el.btnBudgetReset.addEventListener('click', () => {
+        budgetCfg = { customKcal: null, customProtein: null };
+        saveBudgetCfg();
+        el.budgetCustomKcal.value = '';
+        el.budgetCustomProtein.value = '';
+        el.budgetEditor.hidden = true;
+        refresh();
+        notify('已還原為自動額度', '重訓日 1,950 / 一般日 1,700 kcal。');
+      });
+    }
+
+    // Fasting timer controls
+    if (el.btnFastingPrimary) {
+      el.btnFastingPrimary.addEventListener('click', () => {
+        if (fastingState.mode === 'eating') {
+          endEatingWindow();
+        } else {
+          startEatingWindow();
+        }
+      });
+    }
+    if (el.btnFastingReset) {
+      el.btnFastingReset.addEventListener('click', resetFastingTimer);
+    }
+    if (el.btnFastingEditTime) {
+      el.btnFastingEditTime.addEventListener('click', () => {
+        el.fastingTimeEditor.hidden = !el.fastingTimeEditor.hidden;
+        if (!el.fastingTimeEditor.hidden) {
+          const ts = fastingState.mode === 'eating' ? fastingState.eatingStartAt : fastingState.fastingStartAt;
+          if (ts) el.fastingTimeInput.value = formatHM(ts);
+        }
+      });
+    }
+    if (el.btnFastingTimeCancel) {
+      el.btnFastingTimeCancel.addEventListener('click', () => {
+        el.fastingTimeEditor.hidden = true;
+      });
+    }
+    if (el.btnFastingTimeSave) {
+      el.btnFastingTimeSave.addEventListener('click', () => {
+        const val = (el.fastingTimeInput.value || '').trim();
+        if (!/^\d{2}:\d{2}$/.test(val)) return;
+        const [hh, mm] = val.split(':').map(Number);
+        const now = new Date();
+        const candidate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
+        // If user picks a future time when adjusting fasting start, assume yesterday
+        if (candidate.getTime() > Date.now() + 60000) {
+          candidate.setDate(candidate.getDate() - 1);
+        }
+        const ts = candidate.getTime();
+        if (fastingState.mode === 'eating') {
+          fastingState.eatingStartAt = ts;
+        } else if (fastingState.mode === 'fasting') {
+          fastingState.fastingStartAt = ts;
+        }
+        fastingState.updatedAt = Date.now();
+        saveFastingState(true);
+        el.fastingTimeEditor.hidden = true;
+        renderFastingTimer();
+        notify('已調整開始時間', `已更新為 ${val}。`);
+      });
+    }
+
     if (el.mascotBanner) {
       el.mascotBanner.addEventListener('click', () => {
         el.mascotBanner.classList.remove('is-bouncing');
@@ -953,9 +1400,12 @@
   function init() {
     cacheDom();
     gistCfg = loadGistCfg();
+    budgetCfg = loadBudgetCfg();
+    fastingState = loadFastingState();
     renderSyncBadge();
     bindEvents();
     refresh();
+    startFastingTicker();
 
     if (gistCfg.autoSync && gistCfg.token && gistCfg.gistId) {
       runCloudSync(true);
