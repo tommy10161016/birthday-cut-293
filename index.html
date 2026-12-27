@@ -16,13 +16,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=15">
+  <link rel="stylesheet" href="./styles.css?v=16">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
-  <script src="./meal-planner.js?v=15" defer></script>
-  <script src="./ai-calorie.js?v=15" defer></script>
-  <script src="./extras.js?v=15" defer></script>
-  <script src="./food-history.js?v=15" defer></script>
-  <script src="./app.js?v=15" defer></script>
+  <script src="./meal-planner.js?v=16" defer></script>
+  <script src="./ai-calorie.js?v=16" defer></script>
+  <script src="./extras.js?v=16" defer></script>
+  <script src="./food-history.js?v=16" defer></script>
+  <script src="./app.js?v=16" defer></script>
 </head>
 <body>
   <!-- Celebratory Pastel Confetti Canvas -->
@@ -55,7 +55,7 @@
       </div>
       <div class="header-actions">
         <button type="button" id="btn-cloud-sync" class="btn-ghost btn-header-cloud is-unset" aria-label="GitHub 雲端同步" title="GitHub Gist 跨裝置雲端同步">
-          <span class="cloud-sync-icon" aria-hidden="true">☁️</span>
+          <span class="cloud-sync-icon" id="cloud-sync-icon" aria-hidden="true">☁️</span>
           <span class="cloud-sync-label" id="cloud-sync-label">雲端同步</span>
         </button>
         <button type="button" id="btn-header-ai-key" class="btn-ghost btn-header-key is-unset" aria-label="設定 Gemini API Key">
@@ -939,6 +939,12 @@
           <strong>🔥 讓 iPhone「一打開就自動抓最新體重與步數」的秘訣：</strong><br>
           不要把 Safari 網頁加主畫面，改把建立好的 <strong>「同步減重紀錄」捷徑本身加入主畫面</strong>！之後每次點桌面圖示，就會自動先去 Apple 健康抓最新體重＋今日步數，再幫你直接打開已同步好的網頁！
         </div>
+
+        <div class="modal-tip">
+          <strong>⌚ 同時有 Garmin / Apple Watch 與 iPhone 雙資料源，避免步數重複計算：</strong><br>
+          ・<strong>方法 A（跟 Apple 健康去重總數一致）</strong>：<code>分類方式</code> 選 <strong>天</strong>，並把 <strong><code>填寫遺失欄位</code> 關閉</strong>（關掉才不會抓到 0）。<br>
+          ・<strong>方法 B（只抓手錶單一來源）</strong>：在「尋找健康樣本」點 <strong>＋ 加入過濾條件</strong> → <strong><code>來源</code> 是 <code>Garmin Connect</code></strong>（或 Apple Watch），再接「計算統計值：總和」。
+        </div>
       </div>
     </div>
   </div>
@@ -984,7 +990,7 @@
         <div class="ai-settings-actions sync-modal-actions">
           <button type="button" id="btn-clear-sync-cfg" class="btn-outline">清除設定</button>
           <button type="button" id="btn-save-sync-cfg" class="btn-outline" hidden>僅儲存</button>
-          <button type="button" id="btn-run-sync-now" class="btn-primary-sm">☁️ 儲存並啟用自動同步</button>
+          <button type="button" id="btn-run-sync-now" class="btn-primary-sm">☁️ 立即雙向同步並儲存</button>
         </div>
       </div>
     </div>
