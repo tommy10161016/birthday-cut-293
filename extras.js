@@ -112,12 +112,13 @@
   let quoteIdx = 0;
   let hasInitializedBadges = false;
   let confettiAnimId = null;
-  let gistCfg = { token: '', gistId: '', autoSync: true, lastSyncAt: '' };
+  let gistCfg = { token: '', gistId: '', autoSync: true, lastSyncAt: '', lastSyncError: '' };
   let isSyncing = false;
   let suppressAutoSync = false;
   let pendingAutoSync = false;
   let autoSyncTimer = null;
   let lastSyncTimestampMs = 0;
+  let lastNotifiedSilentError = '';
   let budgetCfg = { customKcal: null, customProtein: null };
   let fastingState = { mode: 'idle', eatingStartAt: null, fastingStartAt: null, autoCheckedKey: '', updatedAt: 0 };
   let fastingTimerId = null;
@@ -174,6 +175,7 @@
 
     // Cloud Sync Modal
     el.btnCloudSync = document.getElementById('btn-cloud-sync');
+    el.cloudSyncIcon = document.getElementById('cloud-sync-icon');
     el.cloudSyncLabel = document.getElementById('cloud-sync-label');
     el.syncModal = document.getElementById('sync-modal');
     el.btnCloseSyncModal = document.getElementById('btn-close-sync-modal');
@@ -873,16 +875,17 @@
   function loadGistCfg() {
     try {
       const raw = localStorage.getItem(GIST_CFG_KEY);
-      if (!raw) return { token: '', gistId: '', autoSync: true, lastSyncAt: '' };
+      if (!raw) return { token: '', gistId: '', autoSync: true, lastSyncAt: '', lastSyncError: '' };
       const p = JSON.parse(raw);
       return {
-        token: typeof p?.token === 'string' ? p.token.trim() : '',
-        gistId: typeof p?.gistId === 'string' ? p.gistId.trim() : '',
+        token: typeof p?.token === 'string' ? p.token.replace(/\s+/g, '') : '',
+        gistId: typeof p?.gistId === 'string' ? p.gistId.replace(/\s+/g, '') : '',
         autoSync: typeof p?.autoSync === 'boolean' ? p.autoSync : true,
         lastSyncAt: typeof p?.lastSyncAt === 'string' ? p.lastSyncAt : '',
+        lastSyncError: typeof p?.lastSyncError === 'string' ? p.lastSyncError : '',
       };
     } catch (_) {
-      return { token: '', gistId: '', autoSync: true, lastSyncAt: '' };
+      return { token: '', gistId: '', autoSync: true, lastSyncAt: '', lastSyncError: '' };
     }
   }
 
@@ -897,28 +900,49 @@
 
   function renderSyncBadge() {
     if (!el.btnCloudSync) return;
-    const ready = Boolean(gistCfg.token && gistCfg.gistId);
-    el.btnCloudSync.classList.toggle('is-ready', ready);
-    el.btnCloudSync.classList.toggle('is-unset', !ready);
+    const hasCreds = Boolean(gistCfg.token && gistCfg.gistId);
+    const hasError = Boolean(hasCreds && gistCfg.lastSyncError);
+    const isPaused = Boolean(hasCreds && !gistCfg.autoSync && !hasError);
+    const isReady = Boolean(hasCreds && gistCfg.autoSync && !hasError);
+
+    el.btnCloudSync.classList.toggle('is-ready', isReady);
+    el.btnCloudSync.classList.toggle('is-unset', !hasCreds);
+    el.btnCloudSync.classList.toggle('is-paused', isPaused);
+    el.btnCloudSync.classList.toggle('is-error', hasError);
     el.btnCloudSync.classList.toggle('is-syncing', isSyncing);
+
+    if (el.cloudSyncIcon) {
+      el.cloudSyncIcon.textContent = hasError ? '⚠️' : isPaused ? '⏸️' : '☁️';
+    }
+
     if (el.cloudSyncLabel) {
       if (isSyncing) {
         el.cloudSyncLabel.textContent = '同步中...';
-      } else if (ready) {
-        el.cloudSyncLabel.textContent = gistCfg.autoSync
-          ? (gistCfg.lastSyncAt ? `自動 ${gistCfg.lastSyncAt.split(' ')[1] || '同步'}` : '自動同步')
-          : '已連結';
+      } else if (hasError) {
+        el.cloudSyncLabel.textContent = '同步失敗';
+      } else if (isPaused) {
+        el.cloudSyncLabel.textContent = '已暫停';
+      } else if (isReady) {
+        el.cloudSyncLabel.textContent = gistCfg.lastSyncAt
+          ? `自動 ${gistCfg.lastSyncAt.split(' ')[1] || '同步'}`
+          : '自動同步';
       } else {
         el.cloudSyncLabel.textContent = '雲端同步';
       }
     }
     if (el.syncLastStatus) {
+      el.syncLastStatus.classList.toggle('badge-amber', hasError || isPaused);
+      el.syncLastStatus.classList.toggle('badge-teal', !hasError && !isPaused);
       if (isSyncing) {
         el.syncLastStatus.textContent = '☁️ 正在與私人 GitHub Gist 雙向同步...';
-      } else if (gistCfg.lastSyncAt) {
-        el.syncLastStatus.textContent = `上次自動同步：${gistCfg.lastSyncAt}`;
-      } else if (ready) {
-        el.syncLastStatus.textContent = gistCfg.autoSync ? '已啟用預設全自動同步' : '已連結 Gist';
+      } else if (hasError) {
+        el.syncLastStatus.textContent = '⚠️ 同步失敗，請檢查下方錯誤訊息與 Token';
+      } else if (isPaused) {
+        el.syncLastStatus.textContent = '⏸️ 自動同步已關閉（請勾選右側「預設全自動同步」並同步）';
+      } else if (isReady && gistCfg.lastSyncAt) {
+        el.syncLastStatus.textContent = `✅ 上次同步：${gistCfg.lastSyncAt}（Gist: ${gistCfg.gistId.slice(0, 8)}…）`;
+      } else if (isReady) {
+        el.syncLastStatus.textContent = `已連結 Gist ${gistCfg.gistId.slice(0, 8)}…（等待首次同步）`;
       } else {
         el.syncLastStatus.textContent = '尚未設定（設定一次後預設全自動同步）';
       }
@@ -955,13 +979,22 @@
     el.syncTokenInput.value = gistCfg.token;
     el.syncGistIdInput.value = gistCfg.gistId;
     el.syncAutoCheck.checked = gistCfg.autoSync;
-    showSyncError('');
+    showSyncError(gistCfg.lastSyncError || '');
     renderSyncBadge();
     el.syncModal.hidden = false;
   }
 
   function closeSyncModal() {
     if (el.syncModal) el.syncModal.hidden = true;
+  }
+
+  function pickByTime(lVal, rVal, lTs, rTs) {
+    const lHas = lVal !== null && lVal !== undefined;
+    const rHas = rVal !== null && rVal !== undefined;
+    if (lHas && !rHas) return lVal;
+    if (!lHas && rHas) return rVal;
+    if (!lHas && !rHas) return null;
+    return lTs >= rTs ? lVal : rVal;
   }
 
   function mergeRecords(localRecs, remoteRecs) {
@@ -977,19 +1010,56 @@
       } else if (l && r) {
         const lTime = Number(l.updatedAt) || 0;
         const rTime = Number(r.updatedAt) || 0;
-        const primary = lTime >= rTime ? l : r;
-        const secondary = lTime >= rTime ? r : l;
+
+        const lWeightTs = Number(l.weightAt) || lTime;
+        const rWeightTs = Number(r.weightAt) || rTime;
+        const weight = pickByTime(l.weight, r.weight, lWeightTs, rWeightTs);
+
+        const lHasSteps = typeof l.steps === 'number' && Number.isFinite(l.steps);
+        const rHasSteps = typeof r.steps === 'number' && Number.isFinite(r.steps);
+        const lStepsTs = Number(l.stepsAt) || 0;
+        const rStepsTs = Number(r.stepsAt) || 0;
+        let steps = null;
+        if (lHasSteps && !rHasSteps) {
+          steps = l.steps;
+        } else if (!lHasSteps && rHasSteps) {
+          steps = r.steps;
+        } else if (lHasSteps && rHasSteps) {
+          if (lStepsTs > 0 || rStepsTs > 0) {
+            steps = (lStepsTs || lTime) >= (rStepsTs || rTime) ? l.steps : r.steps;
+          } else {
+            steps = Math.max(l.steps, r.steps);
+          }
+        }
+
+        const lNutrTs = Number(l.nutritionAt) || lTime;
+        const rNutrTs = Number(r.nutritionAt) || rTime;
+        const kcal = pickByTime(l.kcal, r.kcal, lNutrTs, rNutrTs);
+        const protein = pickByTime(l.protein, r.protein, lNutrTs, rNutrTs);
+
+        const lNoteTs = Number(l.noteAt) || lTime;
+        const rNoteTs = Number(r.noteAt) || rTime;
+        const notePrimary = lNoteTs >= rNoteTs ? l : r;
+        const noteSecondary = lNoteTs >= rNoteTs ? r : l;
+        const note = (notePrimary.note && notePrimary.note.trim())
+          ? notePrimary.note
+          : (noteSecondary.note || '');
+
         merged[d] = {
-          weight: primary.weight !== null && primary.weight !== undefined ? primary.weight : secondary.weight,
-          fasting168: Boolean(primary.fasting168 || secondary.fasting168),
-          steps10k: Boolean(primary.steps10k || secondary.steps10k),
-          steps: primary.steps !== null && primary.steps !== undefined ? primary.steps : (secondary.steps ?? null),
-          strengthTraining: Boolean(primary.strengthTraining || secondary.strengthTraining),
-          waterMl: Math.max(Number(primary.waterMl) || 0, Number(secondary.waterMl) || 0),
-          kcal: primary.kcal !== null && primary.kcal !== undefined ? primary.kcal : secondary.kcal,
-          protein: primary.protein !== null && primary.protein !== undefined ? primary.protein : secondary.protein,
-          note: (primary.note && primary.note.trim()) ? primary.note : (secondary.note || ''),
+          weight,
+          fasting168: Boolean(l.fasting168 || r.fasting168),
+          steps10k: Boolean(l.steps10k || r.steps10k || (typeof steps === 'number' && steps >= 10000)),
+          steps,
+          strengthTraining: Boolean(l.strengthTraining || r.strengthTraining),
+          waterMl: Math.max(Number(l.waterMl) || 0, Number(r.waterMl) || 0),
+          kcal,
+          protein,
+          note,
           updatedAt: Math.max(lTime, rTime),
+          weightAt: Math.max(Number(l.weightAt) || 0, Number(r.weightAt) || 0),
+          stepsAt: Math.max(Number(l.stepsAt) || 0, Number(r.stepsAt) || 0),
+          nutritionAt: Math.max(Number(l.nutritionAt) || 0, Number(r.nutritionAt) || 0),
+          noteAt: Math.max(Number(l.noteAt) || 0, Number(r.noteAt) || 0),
         };
       }
     });
@@ -1019,8 +1089,9 @@
 
   async function findExistingSyncGistId(headers) {
     try {
-      const resp = await fetch('https://api.github.com/gists?per_page=50', {
+      const resp = await fetch(`https://api.github.com/gists?per_page=50&_t=${Date.now()}`, {
         method: 'GET',
+        cache: 'no-store',
         headers,
       });
       if (!resp.ok) return null;
@@ -1035,12 +1106,36 @@
     }
   }
 
+  function normalizeFastingState(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    return {
+      mode: ['idle', 'eating', 'fasting'].includes(src.mode) ? src.mode : 'idle',
+      eatingStartAt: typeof src.eatingStartAt === 'number' ? src.eatingStartAt : null,
+      fastingStartAt: typeof src.fastingStartAt === 'number' ? src.fastingStartAt : null,
+      autoCheckedKey: typeof src.autoCheckedKey === 'string' ? src.autoCheckedKey : '',
+      updatedAt: Number(src.updatedAt) || 0,
+    };
+  }
+
+  function formatHttpSyncError(actionLabel, status) {
+    if (status === 401) {
+      return 'GitHub Token 無效或已過期（HTTP 401），請重新貼上正確 Token。';
+    }
+    if (status === 403) {
+      return 'GitHub API 權限不足或頻率受限（HTTP 403），請確認 Token 有勾選 gist 權限。';
+    }
+    if (status === 404) {
+      return '找不到此 Gist ID（HTTP 404），請確認 Gist ID 是否正確或清空自動偵測。';
+    }
+    return `${actionLabel}失敗（HTTP ${status}）。`;
+  }
+
   async function runCloudSync(silent = false) {
     if (isSyncing) return;
     showSyncError('');
 
-    const token = (el.syncTokenInput && !el.syncModal.hidden ? el.syncTokenInput.value : gistCfg.token).trim();
-    let gistId = (el.syncGistIdInput && !el.syncModal.hidden ? el.syncGistIdInput.value : gistCfg.gistId).trim();
+    const token = (el.syncTokenInput && !el.syncModal.hidden ? el.syncTokenInput.value : gistCfg.token).replace(/\s+/g, '');
+    let gistId = (el.syncGistIdInput && !el.syncModal.hidden ? el.syncGistIdInput.value : gistCfg.gistId).replace(/\s+/g, '');
     const autoSync = el.syncAutoCheck && !el.syncModal.hidden ? el.syncAutoCheck.checked : gistCfg.autoSync;
 
     if (!token) {
@@ -1102,38 +1197,43 @@
           body: JSON.stringify(body),
         });
         if (!resp.ok) {
-          throw new Error(`建立私人 Gist 失敗（HTTP ${resp.status}），請確認 Token 是否勾選 gist 權限。`);
+          throw new Error(formatHttpSyncError('建立私人 Gist ', resp.status));
         }
         const created = await resp.json();
         gistId = created.id;
         if (el.syncGistIdInput) el.syncGistIdInput.value = gistId;
       } else {
-        // GET existing Gist and smart-merge
-        const getResp = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
+        // GET existing Gist (no-store + cache-buster) and smart-merge
+        const getResp = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}?_t=${Date.now()}`, {
           method: 'GET',
+          cache: 'no-store',
           headers,
         });
         if (!getResp.ok) {
-          throw new Error(`讀取 Gist 失敗（HTTP ${getResp.status}），請確認 Gist ID 與 Token。`);
+          throw new Error(formatHttpSyncError('讀取 Gist ', getResp.status));
         }
         const gistObj = await getResp.json();
         const fileObj = gistObj.files && gistObj.files[GIST_FILENAME];
+        let remoteComparable = '';
         if (fileObj && fileObj.content) {
           try {
             const remoteData = JSON.parse(fileObj.content);
-            mergedRecords = mergeRecords(localRecords, remoteData.records || {});
-            mergedPlans = mergeMealPlans(localPlans, remoteData.mealPlans || {});
+            const remoteRecords = remoteData.records || {};
+            const remotePlans = remoteData.mealPlans || {};
+            const remoteFasting = normalizeFastingState(remoteData.fastingState);
+            remoteComparable = JSON.stringify({
+              records: remoteRecords,
+              mealPlans: remotePlans,
+              fastingState: remoteFasting,
+            });
+
+            mergedRecords = mergeRecords(localRecords, remoteRecords);
+            mergedPlans = mergeMealPlans(localPlans, remotePlans);
             if (remoteData.fastingState && typeof remoteData.fastingState === 'object') {
               const rTime = Number(remoteData.fastingState.updatedAt) || 0;
               const lTime = Number(fastingState.updatedAt) || 0;
               if (rTime > lTime) {
-                fastingState = {
-                  mode: ['idle', 'eating', 'fasting'].includes(remoteData.fastingState.mode) ? remoteData.fastingState.mode : 'idle',
-                  eatingStartAt: typeof remoteData.fastingState.eatingStartAt === 'number' ? remoteData.fastingState.eatingStartAt : null,
-                  fastingStartAt: typeof remoteData.fastingState.fastingStartAt === 'number' ? remoteData.fastingState.fastingStartAt : null,
-                  autoCheckedKey: typeof remoteData.fastingState.autoCheckedKey === 'string' ? remoteData.fastingState.autoCheckedKey : '',
-                  updatedAt: rTime,
-                };
+                fastingState = remoteFasting;
                 saveFastingState(false);
                 renderFastingTimer();
               }
@@ -1143,24 +1243,32 @@
           }
         }
 
-        // PATCH merged data back
-        const patchResp = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
-          method: 'PATCH',
-          headers,
-          body: JSON.stringify({
-            files: {
-              [GIST_FILENAME]: {
-                content: JSON.stringify(
-                  { version: 1, updatedAt: Date.now(), records: mergedRecords, mealPlans: mergedPlans, fastingState },
-                  null,
-                  2
-                ),
-              },
-            },
-          }),
+        const mergedComparable = JSON.stringify({
+          records: mergedRecords,
+          mealPlans: mergedPlans,
+          fastingState: normalizeFastingState(fastingState),
         });
-        if (!patchResp.ok) {
-          throw new Error(`寫入 Gist 失敗（HTTP ${patchResp.status}）。`);
+
+        if (mergedComparable !== remoteComparable) {
+          // PATCH merged data back only when data actually changed
+          const patchResp = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({
+              files: {
+                [GIST_FILENAME]: {
+                  content: JSON.stringify(
+                    { version: 1, updatedAt: Date.now(), records: mergedRecords, mealPlans: mergedPlans, fastingState },
+                    null,
+                    2
+                  ),
+                },
+              },
+            }),
+          });
+          if (!patchResp.ok) {
+            throw new Error(formatHttpSyncError('寫入 Gist ', patchResp.status));
+          }
         }
       }
 
@@ -1171,6 +1279,10 @@
         if (window.BirthdayCutMealPlanner && typeof window.BirthdayCutMealPlanner.replaceAllPlans === 'function') {
           window.BirthdayCutMealPlanner.replaceAllPlans(mergedPlans);
         }
+        refresh();
+        if (window.BirthdayCutFoodHistory && typeof window.BirthdayCutFoodHistory.refresh === 'function') {
+          window.BirthdayCutFoodHistory.refresh();
+        }
       } finally {
         suppressAutoSync = false;
       }
@@ -1178,7 +1290,8 @@
       const now = new Date();
       lastSyncTimestampMs = Date.now();
       const stamp = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      gistCfg = { token, gistId, autoSync, lastSyncAt: stamp };
+      gistCfg = { token, gistId, autoSync, lastSyncAt: stamp, lastSyncError: '' };
+      lastNotifiedSilentError = '';
       saveGistCfg();
 
       if (!silent) {
@@ -1186,14 +1299,21 @@
       }
     } catch (err) {
       const msg = err?.message || '雲端同步失敗，請稍後再試。';
+      gistCfg = { ...gistCfg, token, gistId, autoSync, lastSyncError: msg };
+      saveGistCfg();
       showSyncError(msg);
-      if (!silent) notify('雲端同步失敗', msg, 'error');
+      if (!silent) {
+        notify('雲端同步失敗', msg, 'error', 6500);
+      } else if (msg !== lastNotifiedSilentError) {
+        lastNotifiedSilentError = msg;
+        notify('⚠️ 雲端自動同步失敗', `${msg}（點上方雲朵查看）`, 'error', 6500);
+      }
     } finally {
       isSyncing = false;
       renderSyncBadge();
       if (el.btnRunSyncNow) {
         el.btnRunSyncNow.disabled = false;
-        el.btnRunSyncNow.textContent = '☁️ 儲存並啟用自動同步';
+        el.btnRunSyncNow.textContent = '☁️ 立即雙向同步並儲存';
       }
       if (pendingAutoSync) {
         pendingAutoSync = false;
@@ -1369,7 +1489,8 @@
 
     if (el.btnClearSyncCfg) {
       el.btnClearSyncCfg.addEventListener('click', () => {
-        gistCfg = { token: '', gistId: '', autoSync: true, lastSyncAt: '' };
+        gistCfg = { token: '', gistId: '', autoSync: true, lastSyncAt: '', lastSyncError: '' };
+        lastNotifiedSilentError = '';
         try {
           localStorage.removeItem(GIST_CFG_KEY);
         } catch (_) {
@@ -1384,17 +1505,23 @@
       });
     }
 
-    document.addEventListener('visibilitychange', () => {
+    const triggerResumeSync = () => {
       if (
-        document.visibilityState === 'visible' &&
         gistCfg.autoSync &&
         gistCfg.token &&
         gistCfg.gistId &&
-        Date.now() - lastSyncTimestampMs > 30000
+        !isSyncing &&
+        Date.now() - lastSyncTimestampMs > 5000
       ) {
         runCloudSync(true);
       }
+    };
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') triggerResumeSync();
     });
+    window.addEventListener('pageshow', triggerResumeSync);
+    window.addEventListener('focus', triggerResumeSync);
   }
 
   function init() {
