@@ -287,6 +287,10 @@
       protein: null,
       note: '',
       updatedAt: 0,
+      weightAt: 0,
+      stepsAt: 0,
+      nutritionAt: 0,
+      noteAt: 0,
     };
   }
 
@@ -331,6 +335,10 @@
 
     rec.note = typeof raw.note === 'string' ? raw.note.slice(0, 200) : '';
     rec.updatedAt = typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0;
+    rec.weightAt = typeof raw.weightAt === 'number' && Number.isFinite(raw.weightAt) && raw.weightAt >= 0 ? raw.weightAt : 0;
+    rec.stepsAt = typeof raw.stepsAt === 'number' && Number.isFinite(raw.stepsAt) && raw.stepsAt >= 0 ? raw.stepsAt : 0;
+    rec.nutritionAt = typeof raw.nutritionAt === 'number' && Number.isFinite(raw.nutritionAt) && raw.nutritionAt >= 0 ? raw.nutritionAt : 0;
+    rec.noteAt = typeof raw.noteAt === 'number' && Number.isFinite(raw.noteAt) && raw.noteAt >= 0 ? raw.noteAt : 0;
     return rec;
   }
 
@@ -456,6 +464,8 @@
     const current = records[targetDate] ? { ...records[targetDate] } : createEmptyRecord();
     const parts = [`日期 ${targetDate}`];
     let updated = false;
+    let weightUpdated = false;
+    let stepsUpdated = false;
 
     if (hasWeightParam) {
       const parsedW = extractFirstNumber(params.get('weight'));
@@ -463,6 +473,7 @@
         current.weight = Math.round(parsedW * 100) / 100;
         parts.push(`體重 ${current.weight.toFixed(1)} kg`);
         updated = true;
+        weightUpdated = true;
       }
     }
 
@@ -478,6 +489,7 @@
           parts.push(`步數 ${roundedS.toLocaleString()}（未達 10,000）`);
         }
         updated = true;
+        stepsUpdated = true;
       }
     }
 
@@ -491,7 +503,10 @@
     }
 
     if (updated && !isRecordEmpty(current)) {
-      current.updatedAt = Date.now();
+      const now = Date.now();
+      current.updatedAt = now;
+      if (weightUpdated) current.weightAt = now;
+      if (stepsUpdated) current.stepsAt = now;
       records[targetDate] = current;
       saveData(records);
       selectedDate = targetDate;
@@ -706,8 +721,18 @@
 
   function persistSelectedRecord(mutator) {
     const rec = records[selectedDate] ? { ...records[selectedDate] } : createEmptyRecord();
+    const prevWeight = rec.weight;
+    const prevSteps = rec.steps;
+    const prevKcal = rec.kcal;
+    const prevProtein = rec.protein;
+    const prevNote = rec.note;
     mutator(rec);
-    rec.updatedAt = Date.now();
+    const now = Date.now();
+    rec.updatedAt = now;
+    if (rec.weight !== prevWeight) rec.weightAt = now;
+    if (rec.steps !== prevSteps) rec.stepsAt = now;
+    if (rec.kcal !== prevKcal || rec.protein !== prevProtein) rec.nutritionAt = now;
+    if (rec.note !== prevNote) rec.noteAt = now;
     if (isRecordEmpty(rec)) {
       delete records[selectedDate];
     } else {
@@ -1586,16 +1611,22 @@
     const targetDate = clampDateToPlan(todayStr);
     selectedDate = targetDate;
     const rec = records[targetDate] ? { ...records[targetDate] } : createEmptyRecord();
+    const now = Date.now();
     rec.note = String(noteText || '').slice(0, 200);
+    rec.noteAt = now;
+    let nutritionUpdated = false;
     if (nutrition && typeof nutrition === 'object') {
       if (Number.isFinite(Number(nutrition.kcal)) && Number(nutrition.kcal) > 0) {
         rec.kcal = Math.round(Number(nutrition.kcal));
+        nutritionUpdated = true;
       }
       if (Number.isFinite(Number(nutrition.protein)) && Number(nutrition.protein) > 0) {
         rec.protein = Math.round(Number(nutrition.protein));
+        nutritionUpdated = true;
       }
     }
-    rec.updatedAt = Date.now();
+    if (nutritionUpdated) rec.nutritionAt = now;
+    rec.updatedAt = now;
     if (isRecordEmpty(rec)) {
       delete records[targetDate];
     } else {
