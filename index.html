@@ -16,13 +16,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=14">
+  <link rel="stylesheet" href="./styles.css?v=15">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
-  <script src="./meal-planner.js?v=14" defer></script>
-  <script src="./ai-calorie.js?v=14" defer></script>
-  <script src="./extras.js?v=14" defer></script>
-  <script src="./food-history.js?v=14" defer></script>
-  <script src="./app.js?v=14" defer></script>
+  <script src="./meal-planner.js?v=15" defer></script>
+  <script src="./ai-calorie.js?v=15" defer></script>
+  <script src="./extras.js?v=15" defer></script>
+  <script src="./food-history.js?v=15" defer></script>
+  <script src="./app.js?v=15" defer></script>
 </head>
 <body>
   <!-- Celebratory Pastel Confetti Canvas -->
@@ -156,6 +156,81 @@
               <span class="strength-dot"></span>
             </div>
           </div>
+        </article>
+      </div>
+
+      <!-- Daily Command Deck: Remaining Calorie Budget + 168 / 8h Fasting Timer -->
+      <div class="daily-deck-grid">
+        <!-- Remaining Calorie Budget Card -->
+        <article class="card budget-card" id="calorie-budget-card" aria-label="今日熱量額度">
+          <div class="deck-card-head">
+            <div class="deck-card-title-row">
+              <h3>🔥 今日熱量額度</h3>
+              <span class="badge badge-neutral" id="budget-mode-badge">🚶 一般日額度</span>
+            </div>
+            <button type="button" id="btn-budget-settings" class="btn-water-mini is-ghost">⚙️ 自訂目標</button>
+          </div>
+
+          <div class="budget-hero-val is-ok" id="budget-hero-val">還可以吃 1,700 kcal</div>
+          <div class="budget-equation" id="budget-equation">目標 1,700 − 已吃 0 = 剩餘 1,700 kcal</div>
+
+          <div class="nutrition-track budget-track">
+            <div class="nutrition-fill fill-kcal" id="budget-kcal-fill" style="width: 0%;"></div>
+          </div>
+
+          <div class="budget-protein-row">
+            <span class="budget-protein-text" id="budget-protein-text">🥚 蛋白質還差 145 g（已吃 0 / 145 g）</span>
+            <div class="nutrition-track budget-protein-track">
+              <div class="nutrition-fill fill-protein" id="budget-protein-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div id="budget-editor" class="budget-editor" hidden>
+            <div class="budget-editor-grid">
+              <input type="number" id="budget-custom-kcal" class="custom-input" inputmode="numeric" min="500" max="8000" placeholder="每日熱量 kcal">
+              <input type="number" id="budget-custom-protein" class="custom-input" inputmode="numeric" min="20" max="500" placeholder="蛋白質 g">
+            </div>
+            <div class="custom-meal-actions">
+              <button type="button" id="btn-budget-reset" class="btn-outline">還原自動</button>
+              <button type="button" id="btn-budget-save" class="btn-primary-sm">儲存目標</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- 168 Fasting / 8-Hour Eating Window Timer Card -->
+        <article class="card fasting-card" id="fasting-timer-card" aria-label="168 斷食倒數計時器">
+          <div class="deck-card-head">
+            <div class="deck-card-title-row">
+              <h3>⏳ 168 斷食計時</h3>
+              <span class="badge badge-neutral" id="fasting-status-badge">⏳ 尚未開始進食</span>
+            </div>
+            <div class="fasting-mini-actions">
+              <button type="button" id="btn-fasting-edit-time" class="btn-water-mini is-ghost" hidden>✏️ 補改時間</button>
+              <button type="button" id="btn-fasting-reset" class="btn-water-mini is-ghost" hidden>重置</button>
+            </div>
+          </div>
+
+          <div class="fasting-clock" id="fasting-clock">08:00:00</div>
+          <div class="fasting-clock-sub" id="fasting-clock-sub">168 斷食法：8 小時進食窗倒數</div>
+
+          <div class="fasting-deadline-box" id="fasting-deadline-box">
+            按下「開始進食」後立即倒數 8 小時，並算出今日收口時間
+          </div>
+
+          <div class="nutrition-track fasting-track">
+            <div class="nutrition-fill fasting-fill" id="fasting-progress-fill" style="width: 0%;"></div>
+          </div>
+
+          <div id="fasting-time-editor" class="fasting-time-editor" hidden>
+            <label for="fasting-time-input" class="field-label">調整開始時間</label>
+            <div class="fasting-time-row">
+              <input type="time" id="fasting-time-input" class="custom-input">
+              <button type="button" id="btn-fasting-time-cancel" class="btn-outline">取消</button>
+              <button type="button" id="btn-fasting-time-save" class="btn-primary-sm">套用</button>
+            </div>
+          </div>
+
+          <button type="button" id="btn-fasting-primary" class="btn-fasting-primary is-start">🍽️ 開始進食（倒數 8h）</button>
         </article>
       </div>
 
@@ -381,25 +456,25 @@
       <!-- Photo Capture / Upload Zone -->
       <div id="ai-dropzone" class="ai-dropzone">
         <input type="file" id="ai-camera-input" accept="image/*" capture="environment" hidden>
-        <input type="file" id="ai-gallery-input" accept="image/*" hidden>
+        <input type="file" id="ai-gallery-input" accept="image/*" multiple hidden>
 
         <div class="ai-capture-actions">
           <button type="button" id="btn-ai-camera" class="ai-capture-btn ai-capture-primary">
             <span class="ai-capture-icon" aria-hidden="true">📷</span>
-            <span>拍照辨識</span>
+            <span>拍照加入佇列</span>
           </button>
           <button type="button" id="btn-ai-gallery" class="ai-capture-btn">
             <span class="ai-capture-icon" aria-hidden="true">🖼️</span>
-            <span>選擇相簿照片</span>
+            <span>批量選擇照片</span>
           </button>
         </div>
-        <p class="ai-drop-hint">支援拖曳圖片至此，或在電腦版直接貼上截圖（Ctrl+V）。</p>
+        <p class="ai-drop-hint">一次最多可選 <strong>8 張</strong> 食物照片（支援拖曳多張或 Ctrl+V 貼上），一起送出分析更省事！</p>
 
         <div id="ai-preview-wrap" class="ai-preview-wrap" hidden>
-          <img id="ai-photo-preview" alt="準備分析的食物照片預覽">
+          <div id="ai-preview-grid" class="ai-preview-grid"></div>
           <div class="ai-preview-bar">
             <span id="ai-photo-meta" class="badge badge-neutral"></span>
-            <button type="button" id="btn-ai-remove-photo" class="btn-outline">移除照片</button>
+            <button type="button" id="btn-ai-clear-photos" class="btn-outline">全部清空</button>
           </div>
         </div>
       </div>
